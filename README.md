@@ -14,6 +14,13 @@
 
 本脚本仅供学习交流使用，请勿用于商业用途。使用本脚本所造成的一切后果，与作者无关。请遵守相关法律法规，不得用于非法用途。
 
+## 文档
+
+| 文档 | 内容 |
+| --- | --- |
+| [抓包获取配置与签名密钥说明](docs/capture-config.md) | iOS / Android 使用 Stream 抓包（含 Fiddler 备选）、`.env` 字段对照、`lynkco_private.py` 5 个签名密钥的来源与验证方法、GitHub Actions Secrets 配置 |
+| [常用命令速查](docs/commands.md) | Windows 计划任务创建/查询/启停/删除、手动运行与排查、日志查看、后台运行、GitHub Actions 手动触发和关键 `.env` 配置 |
+
 ## 功能
 
 - 自动刷新 `access token`
