@@ -2,22 +2,31 @@
 
 本文用于说明如何抓取自己账号运行脚本所需的配置字段，以及签名配置（`lynkco_private.py` 中的 5 项）的来源和验证方式。不要抓取、保存或传播他人账号数据，也不要把真实密钥写入文档或提交到仓库。
 
-## 一、iOS 抓包（推荐使用 Stream）
+## 一、手机抓包（iOS / Android 推荐使用 Stream）
 
 ### 1. 安装 Stream
 
-在 iPhone App Store 搜索「抓包」（Stream）并安装。该 App 支持 HTTPS 抓包，并在记录详情里导出请求和响应内容。
+在手机应用商店搜索「抓包」（Stream）并安装，iOS 和 Android 都可以使用。该 App 支持 HTTPS 抓包，并在记录详情里查看和导出请求与响应内容。
 
 ### 2. 安装并信任证书
 
-首次打开 Stream 时按引导操作：
+首次打开 Stream 时按 App 内引导安装证书和 VPN 配置。
+
+**iOS：**
 
 1. 在 Stream 内点击「安装证书」/「HTTPS 证书」，按提示下载描述文件。
 2. 打开 iPhone `设置`，在顶部或 `通用 → VPN 与设备管理` 中安装该描述文件。
 3. 进入 `设置 → 通用 → 关于本机 → 证书信任设置`，打开 Stream 证书的「完全信任」开关。
 4. 回到 Stream，按引导安装 VPN 描述文件并允许添加 VPN 配置。
 
-如果证书未安装或未开启完全信任，只能看到 CONNECT 隧道，看不到 HTTPS 明文。
+**Android：**
+
+1. 在 Stream 内点击「安装证书」，按提示下载证书文件。
+2. 打开系统 `设置`，搜索「证书」或进入 `安全 → 加密与凭据 → 安装证书 → CA 证书`，选择 Stream 下载的证书并安装。
+3. 部分 Android 版本/机型路径为 `设置 → 安全 → 更多安全设置 → 加密与凭据 → 安装证书`。
+4. 回到 Stream，允许其创建 VPN 连接并开始抓包。
+
+如果证书未安装或未信任，只能看到 CONNECT 隧道，看不到 HTTPS 明文。Android 7 以上部分 App 默认只信任系统证书，如果抓不到领克 App 的明文，需要按 Stream 的引导处理证书信任问题（部分机型需要 root 或使用支持抓包的环境），不要抓取他人数据。
 
 ### 3. 开始抓包
 
@@ -71,7 +80,7 @@ app-api-gw-toc.lynkco.com
 
 ```env
 LYNKCO_DEVICE_ID=登录接口 URL 里的 deviceId
-LYNKCO_DEVICE_TYPE=IOS
+LYNKCO_DEVICE_TYPE=IOS 或 ANDROID
 LYNKCO_APP_VERSION=登录接口 URL 里的 appVersion
 LYNKCO_REFRESH_TOKEN=bearer...
 ```
@@ -112,8 +121,8 @@ Date: ...
 ### 6. 抓包结束后的清理
 
 1. 在 Stream 中点击「停止抓包」。
-2. 在 iPhone `设置 → VPN` 中关闭或删除 Stream 的 VPN 配置。
-3. 如果不再使用抓包工具，可在 `设置 → 通用 → VPN 与设备管理` 中移除描述文件，并关闭证书信任。
+2. 在手机 `设置 → VPN` 中关闭或删除 Stream 的 VPN 配置。
+3. 如果不再使用抓包工具，可移除 Stream 的描述文件/证书并关闭证书信任。
 4. 不要把抓包记录、截图、token、设备 ID 或签名配置发到群里或公开仓库。
 
 ## 二、电脑 Fiddler 抓包（备选）
@@ -122,8 +131,8 @@ Date: ...
 
 1. 打开 Fiddler → `Tools → Options → HTTPS`，勾选 `Capture HTTPS CONNECTs`、`Decrypt HTTPS traffic` 并信任根证书。
 2. `Tools → Options → Connections` 勾选 `Allow remote computers to connect`，确认端口默认 `8888`，重启 Fiddler。
-3. 用 `ipconfig` 查看电脑局域网 IP，在 iPhone Wi-Fi 中配置手动 HTTP 代理为 `电脑IP:8888`。
-4. 用手机浏览器访问 `http://电脑IP:8888` 下载并安装 Fiddler 证书，到 `设置 → 通用 → 关于本机 → 证书信任设置` 开启完全信任。
+3. 用 `ipconfig` 查看电脑局域网 IP，在手机 Wi-Fi 中配置手动 HTTP 代理为 `电脑IP:8888`。
+4. 用手机浏览器访问 `http://电脑IP:8888` 下载并安装 Fiddler 证书；iOS 到 `设置 → 通用 → 关于本机 → 证书信任设置` 开启完全信任，Android 到系统证书设置中安装并信任 CA 证书。
 5. 抓包完成后关闭手机代理和 Fiddler HTTPS 解密。
 
 ## 三、`lynkco_private.py` 中的 5 个签名配置怎么来
