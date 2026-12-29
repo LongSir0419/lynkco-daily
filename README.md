@@ -20,6 +20,7 @@
 | --- | --- |
 | [抓包获取配置与签名密钥说明](docs/capture-config.md) | iOS / Android 使用 Stream 抓包（含 Fiddler 备选）、`.env` 字段对照、`lynkco_private.py` 5 个签名密钥的来源与验证方法、GitHub Actions Secrets 配置 |
 | [常用命令速查](docs/commands.md) | Windows 计划任务创建/查询/启停/删除、手动运行与排查、日志查看、后台运行、GitHub Actions 手动触发和关键 `.env` 配置 |
+| [GitHub Actions 定时任务说明](docs/github-actions.md) | `.github/workflows/daily.yml` 的触发方式、执行流程、环境变量、Secrets 配置、通知启用和排查说明 |
 
 ## 功能
 
@@ -331,7 +332,7 @@ Get-Content .\logs\$(Get-Date -Format yyyy-MM-dd).log -Tail 80
 
 ## GitHub Actions 定时
 
-仓库内置了工作流 `.github/workflows/daily.yml`：
+仓库内置了工作流 `.github/workflows/daily.yml`（详细说明见 [GitHub Actions 定时任务说明](docs/github-actions.md)）：
 
 - 定时触发：每天 UTC `02:00`（北京时间 `10:00`），对应 cron `0 2 * * *`
 - 手动触发：Actions 页面选择 **Lynkco Daily** → `Run workflow`
