@@ -599,6 +599,7 @@ class LynkcoGui:
                 dropdown_fg_color=SURFACE,
                 text_color=TEXT,
                 font=app_font(13),
+                command=lambda _value: self.mark_dirty(),
             )
             entry.set(self.values.get(key, values[0]))
         else:
@@ -615,6 +616,10 @@ class LynkcoGui:
             )
             entry.insert(0, self.values.get(key, ""))
         entry.grid(row=0, column=1, sticky="ew")
+        try:
+            entry.bind("<KeyRelease>", self.mark_dirty, add="+")
+        except (AttributeError, tk.TclError):
+            pass
 
         hint_label = ctk.CTkLabel(row, text=hint, text_color=MUTED, anchor="w", justify="left", wraplength=640, font=app_font(11))
         hint_label.grid(row=1, column=1, sticky="ew", pady=(5, 0))
@@ -655,15 +660,7 @@ class LynkcoGui:
             item.grid_columnconfigure(0, weight=1)
             ctk.CTkLabel(item, text=label, text_color=TEXT, anchor="w", font=app_font(13, "bold")).grid(row=0, column=0, sticky="ew", padx=14, pady=(10, 0))
             ctk.CTkLabel(item, text=hint, text_color=MUTED, anchor="w", justify="left", wraplength=600, font=app_font(11)).grid(row=1, column=0, sticky="ew", padx=14, pady=(2, 10))
-            ctk.CTkSwitch(
-                item,
-                text="",
-                variable=var,
-                progress_color=ACCENT,
-                button_color="#FFFFFF",
-                button_hover_color="#F1F5F9",
-                fg_color="#CBD5E1",
-            ).grid(row=0, column=1, rowspan=2, sticky="e", padx=14, pady=10)
+            self.toggle_control(item, var).grid(row=0, column=1, rowspan=2, sticky="e", padx=14, pady=10)
 
     def add_channel_card(self, parent: tk.Widget, title: str, key: str, label: str, secret: bool, hint: str, url: str) -> None:
         frame = self.card(parent, title)
@@ -699,6 +696,7 @@ class LynkcoGui:
             dropdown_hover_color="#EEF3F7",
             dropdown_text_color=TEXT,
             font=app_font(13, "bold"),
+            command=lambda _value: self.mark_dirty(),
         ).pack(side="left")
         ctk.CTkLabel(picker, text=":", text_color=TEXT, font=app_font(18, "bold")).pack(side="left", padx=8)
         self.minute_menu = ctk.CTkOptionMenu(
@@ -716,6 +714,7 @@ class LynkcoGui:
             dropdown_hover_color="#EEF3F7",
             dropdown_text_color=TEXT,
             font=app_font(13, "bold"),
+            command=lambda _value: self.mark_dirty(),
         )
         self.minute_menu.pack(side="left")
         if self.random_minutes_enabled.get():
@@ -731,16 +730,46 @@ class LynkcoGui:
         row.grid_columnconfigure(0, weight=1)
         ctk.CTkLabel(row, text=label, text_color=TEXT, anchor="w", font=app_font(13, "bold")).grid(row=0, column=0, sticky="ew", padx=14, pady=(10, 0))
         ctk.CTkLabel(row, text=hint, text_color=MUTED, anchor="w", wraplength=620, font=app_font(11)).grid(row=1, column=0, sticky="ew", padx=14, pady=(2, 10))
-        ctk.CTkSwitch(
-            row,
+        self.toggle_control(row, variable, command).grid(row=0, column=1, rowspan=2, sticky="e", padx=14, pady=10)
+
+    def toggle_control(self, parent: tk.Widget, variable: tk.BooleanVar, command=None) -> ctk.CTkFrame:
+        holder = ctk.CTkFrame(parent, fg_color="transparent")
+        state_label = ctk.CTkLabel(holder, text="", text_color=MUTED, font=app_font(11, "bold"), width=48)
+
+        def sync_state(*_args) -> None:
+            enabled = bool(variable.get())
+            state_label.configure(text="已开启" if enabled else "已关闭", text_color=ACCENT if enabled else MUTED)
+
+        def handle() -> None:
+            sync_state()
+            self.mark_dirty()
+            if command is not None:
+                command()
+
+        switch = ctk.CTkSwitch(
+            holder,
             text="",
             variable=variable,
-            command=command,
+            command=handle,
+            width=52,
+            height=26,
+            switch_width=44,
+            switch_height=22,
+            corner_radius=11,
+            border_width=0,
+            fg_color="#CBD5E1",
             progress_color=ACCENT,
             button_color="#FFFFFF",
             button_hover_color="#F1F5F9",
-            fg_color="#CBD5E1",
-        ).grid(row=0, column=1, rowspan=2, sticky="e", padx=14, pady=10)
+        )
+        switch.pack(side="right")
+        state_label.pack(side="right", padx=(0, 8))
+        try:
+            variable.trace_add("write", lambda *_args: sync_state())
+        except tk.TclError:
+            pass
+        sync_state()
+        return holder
 
     def add_action_card(self, parent: tk.Widget) -> None:
         frame = self.card(parent, "操作")
@@ -927,6 +956,10 @@ class LynkcoGui:
         }
         bg, fg = colors.get(kind, colors["idle"])
         self.status_pill.configure(fg_color=bg, text_color=fg)
+
+    def mark_dirty(self, _event=None) -> None:
+        if not self.running:
+            self.set_pill("有未保存修改", "running")
 
     def append_output(self, text: str) -> None:
         safe_text = redact(text)
