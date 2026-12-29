@@ -58,22 +58,63 @@ WINDOWS_STARTUP_TASK = "LynkcoDailyStartup"
 MACOS_DAILY_LABEL = "com.longsir.lynkco-daily"
 MACOS_STARTUP_LABEL = "com.longsir.lynkco-daily.startup"
 
-BG = "#eef3f4"
-SURFACE = "#ffffff"
-MUTED = "#6b7785"
-TEXT = "#10202c"
-GREEN = "#00a884"
-GREEN_DARK = "#008f72"
-BORDER = "#d9e3e8"
-INPUT = "#f8fbfc"
+# 配色
+BG = "#F3F6FA"
+SIDEBAR_BG = "#0F172A"
+SIDEBAR_HOVER = "#1E293B"
+SIDEBAR_ACTIVE = "#1E3A5F"
+SIDEBAR_TEXT = "#CBD5E1"
+SIDEBAR_MUTED = "#64748B"
+SURFACE = "#FFFFFF"
+SURFACE_ALT = "#F8FAFC"
+MUTED = "#6B7A8C"
+TEXT = "#111827"
+ACCENT = "#0F766E"
+ACCENT_HOVER = "#115E59"
+ACCENT_SOFT = "#E6F4F1"
+BORDER = "#E2E8F0"
+INPUT = "#F8FAFC"
+DANGER = "#DC2626"
+WARNING_BG = "#FEF7E6"
+WARNING_BORDER = "#FDE68A"
+WARNING_TEXT = "#92400E"
+LOG_BG = "#0B1220"
+LOG_TEXT = "#D7E3F4"
+LOG_MUTED = "#94A3B8"
 
+
+def is_windows() -> bool:
+    return platform.system().lower() == "windows"
+
+
+def is_macos() -> bool:
+    return platform.system().lower() == "darwin"
+
+
+def app_font(size: int, weight: str = "normal") -> ctk.CTkFont:
+    family = "Microsoft YaHei UI" if is_windows() else ("PingFang SC" if is_macos() else "Noto Sans CJK SC")
+    return ctk.CTkFont(family=family, size=size, weight=weight)
+
+
+def mono_font(size: int = 13) -> ctk.CTkFont:
+    family = "Cascadia Mono" if is_windows() else "Menlo"
+    return ctk.CTkFont(family=family, size=size)
+
+
+NAV_ITEMS = [
+    ("overview", "概览", "运行状态与快捷操作"),
+    ("account", "账号配置", "账号、设备与接口参数"),
+    ("notify", "通知配置", "推送渠道与通知开关"),
+    ("automation", "定时部署", "Windows 计划任务与开机启动"),
+    ("logs", "运行日志", "实时输出与排查信息"),
+]
 
 # 字段元组：环境变量名、界面标题、是否密文显示、提示文案。
 BASIC_FIELDS = [
     ("LYNKCO_REFRESH_TOKEN", "Refresh Token", True, "长期登录凭证。泄露后请及时修改密码并重新获取。"),
     ("LYNKCO_DEVICE_ID", "Device ID", True, "保持与当前 App 登录设备一致，减少被挤下线概率。"),
     ("LYNKCO_DEVICE_TYPE", "设备类型", False, "iPhone 填 IOS，安卓填 ANDROID。"),
-    ("LYNKCO_APP_VERSION", "App 版本", False, "可选，例如 4.1.4；留空时分享接口默认使用 4.2.3。"),
+    ("LYNKCO_APP_VERSION", "App 版本", False, "可选，当前 App 版本例如 4.3.3。"),
     ("LYNKCO_ACCOUNT_NAME", "推送昵称", False, "可选。填写后推送优先显示这个名称，留空则使用接口返回名称。"),
 ]
 
@@ -129,8 +170,8 @@ ADVANCED_FIELDS = [
     ("LYNKCO_SHARE_DELAY_RANDOM_SECONDS", "分享随机延迟", False, "额外随机等待秒数，0 表示关闭；填 120 则实际等待 60~179 秒。"),
     ("LYNKCO_HTTP_TIMEOUT", "接口超时", False, "单位秒，默认 15。网络慢可以适当调大。"),
     ("LYNKCO_HTTP_RETRIES", "失败重试", False, "默认 3。遇到临时网络断开会自动重试。"),
-    ("LYNKCO_AUTO_TIMEOUT", "任务超时", False, "单位秒，默认 180。网络慢可以适当调大。"),
-    ("PYTHON_EXE", "Python 路径", False, "可选。留空时使用当前 Python；打包版通常不需要填。"),
+    ("LYNKCO_AUTO_TIMEOUT", "任务超时", False, "单位秒，默认 180；开启随机分享延迟时建议设为 360。"),
+    ("PYTHON_EXE", "Python 路径", False, "可选。建议填写 conda 环境的完整 python.exe 路径；打包版通常不需要填。"),
 ]
 
 MANAGED_KEYS = (
@@ -206,20 +247,12 @@ class StreamingBuffer(io.StringIO):
         return size
 
 
-def is_windows() -> bool:
-    return platform.system().lower() == "windows"
-
-
-def is_macos() -> bool:
-    return platform.system().lower() == "darwin"
-
-
 class LynkcoGui:
     def __init__(self, root: ctk.CTk) -> None:
         self.root = root
-        self.root.title("领克每日任务")
-        self.root.geometry("980x720")
-        self.root.minsize(780, 560)
+        self.root.title("Lynkco Daily · 领克每日任务")
+        self.root.geometry("1120x760")
+        self.root.minsize(920, 620)
         self.root.configure(fg_color=BG)
 
         self.values = {**read_env_file(ENV_EXAMPLE), **read_env_file(ENV_FILE)}
@@ -234,74 +267,163 @@ class LynkcoGui:
         self.hour_var = tk.StringVar(value=hour)
         self.minute_var = tk.StringVar(value=minute)
         self.output_var = tk.StringVar(value="就绪")
+        self.pill_var = tk.StringVar(value="就绪")
+        self.page_title_var = tk.StringVar(value="")
+        self.page_subtitle_var = tk.StringVar(value="")
+        self.account_var = tk.StringVar(value="你好，车友")
+        self.stat_continue_var = tk.StringVar(value="—")
+        self.stat_card_var = tk.StringVar(value="—")
+        self.stat_points_var = tk.StringVar(value="—")
+        self.stat_energy_var = tk.StringVar(value="—")
+        self.schedule_summary_var = tk.StringVar(value="正在读取定时任务状态...")
+        self.current_output = ""
+        self.pages: dict[str, ctk.CTkFrame] = {}
+        self.nav_buttons: dict[str, ctk.CTkButton] = {}
         self.secret_button: ctk.CTkButton | None = None
         self.output: ctk.CTkTextbox | None = None
+        self.status_pill: ctk.CTkLabel | None = None
         self.running = False
         self.buttons: list[ctk.CTkButton] = []
 
         self.build()
+        self.show_page("overview")
         self.refresh_switches()
+        self.load_latest_summary()
 
+    # ------------------------------------------------------------------ 布局
     def build(self) -> None:
         shell = ctk.CTkFrame(self.root, fg_color=BG, corner_radius=0)
-        shell.pack(fill="both", expand=True, padx=18, pady=16)
+        shell.pack(fill="both", expand=True)
+        shell.grid_columnconfigure(1, weight=1)
+        shell.grid_rowconfigure(0, weight=1)
 
-        header = ctk.CTkFrame(shell, fg_color=SURFACE, corner_radius=8, border_width=1, border_color=BORDER)
-        header.pack(fill="x", pady=(0, 12))
-        header.grid_columnconfigure(0, weight=1)
+        self.build_sidebar(shell)
+        self.build_main(shell)
 
-        title_box = ctk.CTkFrame(header, fg_color="transparent")
-        title_box.grid(row=0, column=0, sticky="ew", padx=18, pady=14)
-        ctk.CTkLabel(title_box, text="领克每日任务", text_color=TEXT, font=ctk.CTkFont(size=22, weight="bold")).pack(anchor="w")
-        ctk.CTkLabel(title_box, text="本地配置 / 一键运行 / 定时管理 / 通知测试", text_color=MUTED, font=ctk.CTkFont(size=13)).pack(anchor="w", pady=(3, 0))
+    def build_sidebar(self, parent: tk.Widget) -> None:
+        sidebar = ctk.CTkFrame(parent, fg_color=SIDEBAR_BG, corner_radius=0, width=220)
+        sidebar.grid(row=0, column=0, sticky="nsew")
+        sidebar.grid_propagate(False)
+        sidebar.grid_rowconfigure(2, weight=1)
 
-        actions = ctk.CTkFrame(header, fg_color="transparent")
-        actions.grid(row=0, column=1, sticky="e", padx=18, pady=14)
-        self.primary_button(actions, "运行一次", lambda: self.run_python(["lynkco_auto.py"])).pack(side="left", padx=(0, 8))
-        self.secondary_button(actions, "查看状态", lambda: self.run_python(["lynkco_auto.py", "--status-only"])).pack(side="left", padx=(0, 8))
-        self.secondary_button(actions, "保存配置", self.save_config).pack(side="left", padx=(0, 8))
-        self.secret_button = self.secondary_button(actions, "显示密钥", self.toggle_secret)
-        self.secret_button.pack(side="left")
-
-        tabs = ctk.CTkTabview(
-            shell,
-            corner_radius=8,
-            border_width=1,
-            border_color=BORDER,
-            fg_color=SURFACE,
-            segmented_button_fg_color="#e7eef0",
-            segmented_button_selected_color=GREEN,
-            segmented_button_selected_hover_color=GREEN_DARK,
-            segmented_button_unselected_color="#e7eef0",
-            segmented_button_unselected_hover_color="#d8e5e6",
-            text_color=TEXT,
-            text_color_disabled=MUTED,
+        brand = ctk.CTkFrame(sidebar, fg_color="transparent")
+        brand.grid(row=0, column=0, sticky="ew", padx=18, pady=(22, 6))
+        logo = ctk.CTkLabel(
+            brand,
+            text="L",
+            width=40,
+            height=40,
+            fg_color=ACCENT,
+            corner_radius=12,
+            text_color="#FFFFFF",
+            font=app_font(20, "bold"),
         )
-        tabs.pack(fill="both", expand=True)
+        logo.pack(side="left")
+        brand_text = ctk.CTkFrame(brand, fg_color="transparent")
+        brand_text.pack(side="left", padx=(10, 0))
+        ctk.CTkLabel(brand_text, text="Lynkco Daily", text_color="#F8FAFC", font=app_font(16, "bold")).pack(anchor="w")
+        ctk.CTkLabel(brand_text, text="领克每日任务", text_color=SIDEBAR_MUTED, font=app_font(11)).pack(anchor="w")
 
-        basic_page = tabs.add("基础配置")
-        notify_page = tabs.add("通知配置")
-        automation_page = tabs.add("自动化")
-        log_page = tabs.add("运行日志")
+        nav = ctk.CTkFrame(sidebar, fg_color="transparent")
+        nav.grid(row=1, column=0, sticky="ew", padx=12, pady=(22, 0))
+        for key, label, _ in NAV_ITEMS:
+            button = ctk.CTkButton(
+                nav,
+                text=f"   {label}",
+                anchor="w",
+                height=42,
+                corner_radius=10,
+                border_spacing=8,
+                fg_color="transparent",
+                hover_color=SIDEBAR_HOVER,
+                text_color=SIDEBAR_TEXT,
+                font=app_font(13),
+                command=lambda page_key=key: self.show_page(page_key),
+            )
+            button.pack(fill="x", pady=3)
+            self.nav_buttons[key] = button
 
-        self.add_basic_page(basic_page)
-        self.add_notify_page(notify_page)
-        self.add_automation_page(automation_page)
-        self.add_output(log_page)
-        self.tabs = tabs
-        self.log_page_name = "运行日志"
+        footer = ctk.CTkFrame(sidebar, fg_color="#111C33", corner_radius=12)
+        footer.grid(row=3, column=0, sticky="ew", padx=14, pady=16)
+        ctk.CTkLabel(footer, text="LongSir0419", text_color="#E2E8F0", font=app_font(12, "bold")).pack(anchor="w", padx=14, pady=(12, 0))
+        ctk.CTkLabel(footer, text="MIT License · 仅供学习交流", text_color=SIDEBAR_MUTED, font=app_font(10)).pack(anchor="w", padx=14, pady=(2, 12))
 
+    def build_main(self, parent: tk.Widget) -> None:
+        main = ctk.CTkFrame(parent, fg_color=BG, corner_radius=0)
+        main.grid(row=0, column=1, sticky="nsew")
+        main.grid_columnconfigure(0, weight=1)
+        main.grid_rowconfigure(1, weight=1)
+
+        topbar = ctk.CTkFrame(main, fg_color=BG, corner_radius=0)
+        topbar.grid(row=0, column=0, sticky="ew", padx=24, pady=(20, 8))
+        topbar.grid_columnconfigure(0, weight=1)
+
+        title_box = ctk.CTkFrame(topbar, fg_color="transparent")
+        title_box.grid(row=0, column=0, sticky="w")
+        ctk.CTkLabel(title_box, textvariable=self.page_title_var, text_color=TEXT, font=app_font(22, "bold")).pack(anchor="w")
+        ctk.CTkLabel(title_box, textvariable=self.page_subtitle_var, text_color=MUTED, font=app_font(12)).pack(anchor="w", pady=(2, 0))
+
+        actions = ctk.CTkFrame(topbar, fg_color="transparent")
+        actions.grid(row=0, column=1, sticky="e")
+        self.status_pill = ctk.CTkLabel(
+            actions,
+            textvariable=self.pill_var,
+            fg_color=ACCENT_SOFT,
+            text_color=ACCENT,
+            corner_radius=14,
+            height=30,
+            font=app_font(12, "bold"),
+            padx=12,
+        )
+        self.status_pill.pack(side="left", padx=(0, 10))
+        self.secondary_button(actions, "保存配置", self.save_config).pack(side="left", padx=(0, 8))
+        self.secondary_button(actions, "查看状态", lambda: self.run_python(["lynkco_auto.py", "--status-only"])).pack(side="left", padx=(0, 8))
+        self.primary_button(actions, "立即运行", lambda: self.run_python(["lynkco_auto.py"])).pack(side="left")
+
+        self.page_container = ctk.CTkFrame(main, fg_color=BG, corner_radius=0)
+        self.page_container.grid(row=1, column=0, sticky="nsew", padx=16, pady=(0, 16))
+        self.page_container.grid_columnconfigure(0, weight=1)
+        self.page_container.grid_rowconfigure(0, weight=1)
+
+        for key, _, _ in NAV_ITEMS:
+            page = ctk.CTkFrame(self.page_container, fg_color=BG, corner_radius=0)
+            page.grid(row=0, column=0, sticky="nsew")
+            self.pages[key] = page
+
+        self.add_overview_page(self.pages["overview"])
+        self.add_basic_page(self.pages["account"])
+        self.add_notify_page(self.pages["notify"])
+        self.add_automation_page(self.pages["automation"])
+        self.add_output(self.pages["logs"])
+
+    def show_page(self, name: str) -> None:
+        meta = next((item for item in NAV_ITEMS if item[0] == name), NAV_ITEMS[0])
+        self.page_title_var.set(meta[1])
+        self.page_subtitle_var.set(meta[2])
+        for key, page in self.pages.items():
+            if key == name:
+                page.grid()
+                button = self.nav_buttons.get(key)
+                if button is not None:
+                    button.configure(fg_color=SIDEBAR_ACTIVE, text_color="#FFFFFF", font=app_font(13, "bold"))
+            else:
+                page.grid_remove()
+                button = self.nav_buttons.get(key)
+                if button is not None:
+                    button.configure(fg_color="transparent", text_color=SIDEBAR_TEXT, font=app_font(13))
+
+    # ------------------------------------------------------------------ 通用组件
     def primary_button(self, parent: tk.Widget, text: str, command) -> ctk.CTkButton:
         button = ctk.CTkButton(
             parent,
             text=text,
             command=command,
             height=36,
-            corner_radius=8,
-            fg_color=GREEN,
-            hover_color=GREEN_DARK,
-            text_color="#ffffff",
-            font=ctk.CTkFont(size=13, weight="bold"),
+            corner_radius=10,
+            fg_color=ACCENT,
+            hover_color=ACCENT_HOVER,
+            text_color="#FFFFFF",
+            font=app_font(13, "bold"),
         )
         self.buttons.append(button)
         return button
@@ -312,13 +434,13 @@ class LynkcoGui:
             text=text,
             command=command,
             height=36,
-            corner_radius=8,
-            fg_color="#f7fbfb",
-            hover_color="#e8f2f1",
+            corner_radius=10,
+            fg_color=SURFACE,
+            hover_color="#EEF3F7",
             text_color=TEXT,
             border_width=1,
             border_color=BORDER,
-            font=ctk.CTkFont(size=13),
+            font=app_font(13),
         )
         self.buttons.append(button)
         return button
@@ -329,29 +451,111 @@ class LynkcoGui:
             text=text,
             command=command,
             height=32,
-            corner_radius=8,
-            fg_color="#edf8f6",
-            hover_color="#d9efeb",
-            text_color="#007966",
-            font=ctk.CTkFont(size=12),
+            corner_radius=9,
+            fg_color=ACCENT_SOFT,
+            hover_color="#D3ECE7",
+            text_color=ACCENT,
+            font=app_font(12, "bold"),
         )
         self.buttons.append(button)
         return button
 
     def scroll_page(self, parent: tk.Widget) -> ctk.CTkScrollableFrame:
         page = ctk.CTkScrollableFrame(parent, fg_color="transparent", corner_radius=0)
-        page.pack(fill="both", expand=True, padx=12, pady=12)
+        page.pack(fill="both", expand=True, padx=8, pady=4)
         return page
 
-    def card(self, parent: tk.Widget, title: str) -> ctk.CTkFrame:
-        outer = ctk.CTkFrame(parent, fg_color=SURFACE, corner_radius=8, border_width=1, border_color=BORDER)
-        outer.pack(fill="x", pady=(0, 12))
-        ctk.CTkLabel(outer, text=title, text_color=TEXT, font=ctk.CTkFont(size=15, weight="bold")).pack(anchor="w", padx=16, pady=(14, 8))
+    def card_widget(self, parent: tk.Widget, title: str, subtitle: str = "") -> ctk.CTkFrame:
+        outer = ctk.CTkFrame(parent, fg_color=SURFACE, corner_radius=14, border_width=1, border_color=BORDER)
+        head = ctk.CTkFrame(outer, fg_color="transparent")
+        head.pack(fill="x", padx=18, pady=(16, 6))
+        ctk.CTkLabel(head, text=title, text_color=TEXT, font=app_font(15, "bold")).pack(anchor="w")
+        if subtitle:
+            ctk.CTkLabel(head, text=subtitle, text_color=MUTED, font=app_font(12), justify="left", wraplength=760).pack(anchor="w", pady=(2, 0))
         return outer
 
+    def card(self, parent: tk.Widget, title: str, subtitle: str = "") -> ctk.CTkFrame:
+        outer = self.card_widget(parent, title, subtitle)
+        outer.pack(fill="x", pady=(0, 14))
+        return outer
+
+    # ------------------------------------------------------------------ 概览页
+    def add_overview_page(self, parent: tk.Widget) -> None:
+        page = self.scroll_page(parent)
+
+        hero = ctk.CTkFrame(page, fg_color=ACCENT, corner_radius=16, height=130)
+        hero.pack(fill="x", pady=(0, 14))
+        hero.pack_propagate(False)
+        hero_left = ctk.CTkFrame(hero, fg_color="transparent")
+        hero_left.pack(side="left", fill="both", expand=True, padx=24, pady=22)
+        ctk.CTkLabel(hero_left, textvariable=self.account_var, text_color="#FFFFFF", font=app_font(22, "bold")).pack(anchor="w")
+        ctk.CTkLabel(
+            hero_left,
+            text="查看今日签到、分享和积分状态，或直接开始一次任务。",
+            text_color="#D1FAE5",
+            font=app_font(12),
+        ).pack(anchor="w", pady=(6, 0))
+        hero_right = ctk.CTkFrame(hero, fg_color="transparent")
+        hero_right.pack(side="right", padx=24, pady=22)
+        ctk.CTkLabel(hero_right, text="LYNKCO DAILY", text_color="#A7F3D0", font=app_font(11, "bold")).pack(anchor="e")
+        ctk.CTkLabel(hero_right, text="自动签到 · 自动分享", text_color="#FFFFFF", font=app_font(13, "bold")).pack(anchor="e", pady=(4, 0))
+
+        stats = ctk.CTkFrame(page, fg_color="transparent")
+        stats.pack(fill="x", pady=(0, 14))
+        stats.grid_columnconfigure((0, 1, 2, 3), weight=1, uniform="stat")
+        cards = [
+            ("连续签到", self.stat_continue_var, "天"),
+            ("补签卡", self.stat_card_var, "张"),
+            ("当前积分", self.stat_points_var, ""),
+            ("当前能量体", self.stat_energy_var, ""),
+        ]
+        for index, (label, variable, unit) in enumerate(cards):
+            item = ctk.CTkFrame(stats, fg_color=SURFACE, corner_radius=14, border_width=1, border_color=BORDER)
+            item.grid(row=0, column=index, sticky="ew", padx=(0 if index == 0 else 10, 0))
+            ctk.CTkLabel(item, text=label, text_color=MUTED, font=app_font(12)).pack(anchor="w", padx=16, pady=(14, 2))
+            value_row = ctk.CTkFrame(item, fg_color="transparent")
+            value_row.pack(anchor="w", padx=16, pady=(0, 14))
+            ctk.CTkLabel(value_row, textvariable=variable, text_color=TEXT, font=app_font(24, "bold")).pack(side="left")
+            if unit:
+                ctk.CTkLabel(value_row, text=f" {unit}", text_color=MUTED, font=app_font(12)).pack(side="left", pady=(10, 0))
+
+        bottom = ctk.CTkFrame(page, fg_color="transparent")
+        bottom.pack(fill="x")
+        bottom.grid_columnconfigure((0, 1), weight=1, uniform="bottom")
+
+        quick = self.card_widget(bottom, "快速操作", "立即执行一次或查看当前账号状态。")
+        quick.grid(row=0, column=0, sticky="nsew", padx=(0, 7))
+        quick_grid = ctk.CTkFrame(quick, fg_color="transparent")
+        quick_grid.pack(fill="x", padx=18, pady=(6, 18))
+        quick_grid.grid_columnconfigure((0, 1), weight=1)
+        self.primary_button(quick_grid, "立即运行", lambda: self.run_python(["lynkco_auto.py"])).grid(row=0, column=0, sticky="ew", padx=(0, 6), pady=(0, 10))
+        self.secondary_button(quick_grid, "查看状态", lambda: self.run_python(["lynkco_auto.py", "--status-only"])).grid(row=0, column=1, sticky="ew", padx=(6, 0), pady=(0, 10))
+        self.secondary_button(quick_grid, "测试通知", self.test_notification).grid(row=1, column=0, sticky="ew", padx=(0, 6))
+        self.secondary_button(quick_grid, "打开项目目录", self.open_folder).grid(row=1, column=1, sticky="ew", padx=(6, 0))
+
+        schedule = self.card_widget(bottom, "定时部署", "Windows 计划任务状态。")
+        schedule.grid(row=0, column=1, sticky="nsew", padx=(7, 0))
+        ctk.CTkLabel(
+            schedule,
+            textvariable=self.schedule_summary_var,
+            text_color=TEXT,
+            justify="left",
+            anchor="w",
+            wraplength=360,
+            font=app_font(13),
+        ).pack(fill="x", padx=18, pady=(6, 12))
+        self.ghost_button(schedule, "管理定时任务", lambda: self.show_page("automation")).pack(anchor="w", padx=18, pady=(0, 18))
+
+    # ------------------------------------------------------------------ 账号配置页
     def add_basic_page(self, parent: tk.Widget) -> None:
         page = self.scroll_page(parent)
+        header = ctk.CTkFrame(page, fg_color="transparent")
+        header.pack(fill="x", pady=(0, 12))
+        ctk.CTkLabel(header, text="账号与设备", text_color=TEXT, font=app_font(15, "bold")).pack(side="left")
+        self.secret_button = self.secondary_button(header, "显示密钥", self.toggle_secret)
+        self.secret_button.pack(side="right")
         self.add_field_card(page, "账号与设备", BASIC_FIELDS)
+        self.add_field_card(page, "高级配置", ADVANCED_FIELDS)
         self.add_safety_card(page)
 
     def add_notify_page(self, parent: tk.Widget) -> None:
@@ -360,7 +564,6 @@ class LynkcoGui:
         self.add_field_card(page, "通知标题", NOTIFY_GENERAL_FIELDS)
         for title, key, label, secret, hint, url in NOTIFY_CHANNELS:
             self.add_channel_card(page, title, key, label, secret, hint, url)
-        self.add_field_card(page, "一言与超时", ADVANCED_FIELDS)
 
     def add_automation_page(self, parent: tk.Widget) -> None:
         page = self.scroll_page(parent)
@@ -378,41 +581,43 @@ class LynkcoGui:
         values: list[str] | None = None,
     ) -> None:
         row = ctk.CTkFrame(parent, fg_color="transparent")
-        row.pack(fill="x", padx=16, pady=(0, 12))
+        row.pack(fill="x", padx=18, pady=(0, 14))
         row.grid_columnconfigure(1, weight=1)
 
-        ctk.CTkLabel(row, text=label, text_color=TEXT, width=118, anchor="w", font=ctk.CTkFont(size=13)).grid(row=0, column=0, sticky="nw", pady=(7, 0))
+        ctk.CTkLabel(row, text=label, text_color=TEXT, width=130, anchor="w", font=app_font(13, "bold")).grid(row=0, column=0, sticky="nw", pady=(8, 0))
         if values is not None:
             entry = ctk.CTkComboBox(
                 row,
                 values=values,
-                height=36,
-                corner_radius=8,
+                height=38,
+                corner_radius=10,
                 border_width=1,
                 border_color=BORDER,
                 fg_color=INPUT,
-                button_color="#dbe8e9",
-                button_hover_color="#c9dcdd",
+                button_color="#E2E8F0",
+                button_hover_color="#CBD5E1",
                 dropdown_fg_color=SURFACE,
                 text_color=TEXT,
+                font=app_font(13),
             )
             entry.set(self.values.get(key, values[0]))
         else:
             entry = ctk.CTkEntry(
                 row,
-                height=36,
-                corner_radius=8,
+                height=38,
+                corner_radius=10,
                 border_width=1,
                 border_color=BORDER,
                 fg_color=INPUT,
                 text_color=TEXT,
+                font=app_font(13),
                 show="*" if secret and not self.secret_visible.get() else "",
             )
             entry.insert(0, self.values.get(key, ""))
         entry.grid(row=0, column=1, sticky="ew")
 
-        hint_label = ctk.CTkLabel(row, text=hint, text_color=MUTED, anchor="w", justify="left", wraplength=720, font=ctk.CTkFont(size=12))
-        hint_label.grid(row=1, column=1, sticky="ew", pady=(4, 0))
+        hint_label = ctk.CTkLabel(row, text=hint, text_color=MUTED, anchor="w", justify="left", wraplength=640, font=app_font(11))
+        hint_label.grid(row=1, column=1, sticky="ew", pady=(5, 0))
         self.entries[key] = entry
 
     def add_field_card(self, parent: tk.Widget, title: str, fields: list[tuple[str, str, bool, str]]) -> None:
@@ -422,57 +627,96 @@ class LynkcoGui:
             self.add_entry_row(frame, key, label, secret, hint, choices)
 
     def add_safety_card(self, parent: tk.Widget) -> None:
-        frame = self.card(parent, "安全提醒")
+        frame = ctk.CTkFrame(parent, fg_color=WARNING_BG, corner_radius=14, border_width=1, border_color=WARNING_BORDER)
+        frame.pack(fill="x", pady=(0, 14))
+        ctk.CTkLabel(frame, text="安全提醒", text_color=WARNING_TEXT, font=app_font(14, "bold")).pack(anchor="w", padx=18, pady=(14, 4))
         text = (
             "refreshToken 和 Device ID 都属于敏感信息。不要截图发群，不要提交到 GitHub；"
             "如果 refreshToken 泄露，请及时修改密码并重新获取。"
         )
-        ctk.CTkLabel(frame, text=text, text_color=MUTED, justify="left", anchor="w", wraplength=820).pack(fill="x", padx=16, pady=(0, 16))
-
-    def add_notify_switch_card(self, parent: tk.Widget) -> None:
-        frame = self.card(parent, "通知开关")
         ctk.CTkLabel(
             frame,
-            text="先打开“开启通知”，再在下面任选一个渠道填写。填完后点“测试通知”，不用等到第二天。",
-            text_color=MUTED,
+            text=text,
+            text_color=WARNING_TEXT,
             justify="left",
             anchor="w",
-            wraplength=820,
-        ).pack(fill="x", padx=16, pady=(0, 10))
+            wraplength=760,
+            font=app_font(12),
+        ).pack(fill="x", padx=18, pady=(0, 14))
 
+    def add_notify_switch_card(self, parent: tk.Widget) -> None:
+        frame = self.card(parent, "通知开关", "先打开“开启通知”，再在下面任选一个渠道填写。填完后点“测试通知”，不用等到第二天。")
         for key, label, hint in NOTIFY_SWITCHES:
             value = self.values.get(key, "0").strip().lower() in {"1", "true", "yes", "on"}
             var = tk.BooleanVar(value=value)
             self.bool_vars[key] = var
-            item = ctk.CTkFrame(frame, fg_color="#f8fbfc", corner_radius=8, border_width=1, border_color="#e8eef2")
-            item.pack(fill="x", padx=16, pady=(0, 10))
+            item = ctk.CTkFrame(frame, fg_color=SURFACE_ALT, corner_radius=10, border_width=1, border_color="#EDF2F7")
+            item.pack(fill="x", padx=18, pady=(0, 10))
             item.grid_columnconfigure(0, weight=1)
-            ctk.CTkLabel(item, text=label, text_color=TEXT, anchor="w", font=ctk.CTkFont(size=13, weight="bold")).grid(row=0, column=0, sticky="ew", padx=12, pady=(10, 0))
-            ctk.CTkLabel(item, text=hint, text_color=MUTED, anchor="w", justify="left", wraplength=690).grid(row=1, column=0, sticky="ew", padx=12, pady=(2, 10))
-            ctk.CTkSwitch(item, text="", variable=var, progress_color=GREEN, button_color="#ffffff", button_hover_color="#f4f7f8").grid(row=0, column=1, rowspan=2, sticky="e", padx=12, pady=10)
+            ctk.CTkLabel(item, text=label, text_color=TEXT, anchor="w", font=app_font(13, "bold")).grid(row=0, column=0, sticky="ew", padx=14, pady=(10, 0))
+            ctk.CTkLabel(item, text=hint, text_color=MUTED, anchor="w", justify="left", wraplength=600, font=app_font(11)).grid(row=1, column=0, sticky="ew", padx=14, pady=(2, 10))
+            ctk.CTkSwitch(
+                item,
+                text="",
+                variable=var,
+                progress_color=ACCENT,
+                button_color="#FFFFFF",
+                button_hover_color="#F1F5F9",
+                fg_color="#CBD5E1",
+            ).grid(row=0, column=1, rowspan=2, sticky="e", padx=14, pady=10)
 
     def add_channel_card(self, parent: tk.Widget, title: str, key: str, label: str, secret: bool, hint: str, url: str) -> None:
         frame = self.card(parent, title)
         self.add_entry_row(frame, key, label, secret, hint)
         footer = ctk.CTkFrame(frame, fg_color="transparent")
-        footer.pack(fill="x", padx=16, pady=(0, 14))
+        footer.pack(fill="x", padx=18, pady=(0, 14))
         if url:
             self.ghost_button(footer, f"打开 {title}", lambda target=url: self.open_url(target)).pack(side="left")
-        ctk.CTkLabel(footer, text="配置后可在“自动化”页点击“测试通知”。", text_color=MUTED, font=ctk.CTkFont(size=12)).pack(side="left", padx=(10, 0))
+        ctk.CTkLabel(footer, text="配置后可在“概览”页点击“测试通知”。", text_color=MUTED, font=app_font(11)).pack(side="left", padx=(10, 0))
 
     def add_switch_card(self, parent: tk.Widget) -> None:
-        frame = self.card(parent, "自动化开关")
-        time_row = ctk.CTkFrame(frame, fg_color="#f8fbfc", corner_radius=8, border_width=1, border_color="#e8eef2")
-        time_row.pack(fill="x", padx=16, pady=(0, 12))
-        ctk.CTkLabel(time_row, text="每日执行时间", text_color=TEXT, font=ctk.CTkFont(size=13, weight="bold")).pack(anchor="w", padx=12, pady=(12, 6))
+        frame = self.card(parent, "自动化开关", "修改执行时间或随机分钟开关后，重新开启“每日定时执行”即可生效。")
+        time_row = ctk.CTkFrame(frame, fg_color=SURFACE_ALT, corner_radius=10, border_width=1, border_color="#EDF2F7")
+        time_row.pack(fill="x", padx=18, pady=(0, 12))
+        ctk.CTkLabel(time_row, text="每日执行时间", text_color=TEXT, font=app_font(13, "bold")).pack(anchor="w", padx=14, pady=(12, 6))
 
         picker = ctk.CTkFrame(time_row, fg_color="transparent")
-        picker.pack(anchor="w", padx=12, pady=(0, 12))
+        picker.pack(anchor="w", padx=14, pady=(0, 12))
         hours = [f"{value:02d}" for value in range(24)]
         minutes = [f"{value:02d}" for value in range(60)]
-        ctk.CTkOptionMenu(picker, values=hours, variable=self.hour_var, width=84, height=34, corner_radius=8, fg_color=GREEN, button_color=GREEN_DARK, button_hover_color="#00785f").pack(side="left")
-        ctk.CTkLabel(picker, text=":", text_color=TEXT, font=ctk.CTkFont(size=17, weight="bold")).pack(side="left", padx=8)
-        self.minute_menu = ctk.CTkOptionMenu(picker, values=minutes, variable=self.minute_var, width=84, height=34, corner_radius=8, fg_color=GREEN, button_color=GREEN_DARK, button_hover_color="#00785f")
+        ctk.CTkOptionMenu(
+            picker,
+            values=hours,
+            variable=self.hour_var,
+            width=88,
+            height=36,
+            corner_radius=10,
+            fg_color=ACCENT,
+            button_color=ACCENT_HOVER,
+            button_hover_color="#0B4F4A",
+            text_color="#FFFFFF",
+            dropdown_fg_color=SURFACE,
+            dropdown_hover_color="#EEF3F7",
+            dropdown_text_color=TEXT,
+            font=app_font(13, "bold"),
+        ).pack(side="left")
+        ctk.CTkLabel(picker, text=":", text_color=TEXT, font=app_font(18, "bold")).pack(side="left", padx=8)
+        self.minute_menu = ctk.CTkOptionMenu(
+            picker,
+            values=minutes,
+            variable=self.minute_var,
+            width=88,
+            height=36,
+            corner_radius=10,
+            fg_color=ACCENT,
+            button_color=ACCENT_HOVER,
+            button_hover_color="#0B4F4A",
+            text_color="#FFFFFF",
+            dropdown_fg_color=SURFACE,
+            dropdown_hover_color="#EEF3F7",
+            dropdown_text_color=TEXT,
+            font=app_font(13, "bold"),
+        )
         self.minute_menu.pack(side="left")
         if self.random_minutes_enabled.get():
             self.minute_menu.configure(state="disabled")
@@ -480,21 +724,28 @@ class LynkcoGui:
         self.add_schedule_switch(frame, "每日定时执行", "Windows 使用计划任务；macOS 使用 launchd。", self.daily_enabled, self.toggle_daily)
         self.add_schedule_switch(frame, "随机分钟执行", "开启后按整点触发，实际执行时间在 0–59 分钟内随机；关闭后按上面指定时间执行。", self.random_minutes_enabled, self.toggle_random_minutes)
         self.add_schedule_switch(frame, "开机登录后执行一次", "登录系统后自动跑一次，用于补偿电脑关机错过的每日任务。", self.startup_enabled, self.toggle_startup)
-        ctk.CTkLabel(frame, text="修改执行时间后，重新开启“每日定时执行”即可生效。", text_color=MUTED, anchor="w").pack(fill="x", padx=16, pady=(0, 14))
 
     def add_schedule_switch(self, parent: tk.Widget, label: str, hint: str, variable: tk.BooleanVar, command) -> None:
-        row = ctk.CTkFrame(parent, fg_color="#f8fbfc", corner_radius=8, border_width=1, border_color="#e8eef2")
-        row.pack(fill="x", padx=16, pady=(0, 10))
+        row = ctk.CTkFrame(parent, fg_color=SURFACE_ALT, corner_radius=10, border_width=1, border_color="#EDF2F7")
+        row.pack(fill="x", padx=18, pady=(0, 10))
         row.grid_columnconfigure(0, weight=1)
-        ctk.CTkLabel(row, text=label, text_color=TEXT, anchor="w", font=ctk.CTkFont(size=13, weight="bold")).grid(row=0, column=0, sticky="ew", padx=12, pady=(10, 0))
-        ctk.CTkLabel(row, text=hint, text_color=MUTED, anchor="w", wraplength=680).grid(row=1, column=0, sticky="ew", padx=12, pady=(2, 10))
-        switch = ctk.CTkSwitch(row, text="", variable=variable, command=command, progress_color=GREEN, button_color="#ffffff", button_hover_color="#f4f7f8")
-        switch.grid(row=0, column=1, rowspan=2, sticky="e", padx=12, pady=10)
+        ctk.CTkLabel(row, text=label, text_color=TEXT, anchor="w", font=app_font(13, "bold")).grid(row=0, column=0, sticky="ew", padx=14, pady=(10, 0))
+        ctk.CTkLabel(row, text=hint, text_color=MUTED, anchor="w", wraplength=620, font=app_font(11)).grid(row=1, column=0, sticky="ew", padx=14, pady=(2, 10))
+        ctk.CTkSwitch(
+            row,
+            text="",
+            variable=variable,
+            command=command,
+            progress_color=ACCENT,
+            button_color="#FFFFFF",
+            button_hover_color="#F1F5F9",
+            fg_color="#CBD5E1",
+        ).grid(row=0, column=1, rowspan=2, sticky="e", padx=14, pady=10)
 
     def add_action_card(self, parent: tk.Widget) -> None:
         frame = self.card(parent, "操作")
         grid = ctk.CTkFrame(frame, fg_color="transparent")
-        grid.pack(fill="x", padx=16, pady=(0, 16))
+        grid.pack(fill="x", padx=18, pady=(0, 16))
         grid.grid_columnconfigure((0, 1), weight=1)
         self.primary_button(grid, "运行一次", lambda: self.run_python(["lynkco_auto.py"])).grid(row=0, column=0, sticky="ew", padx=(0, 6), pady=(0, 10))
         self.secondary_button(grid, "查看状态", lambda: self.run_python(["lynkco_auto.py", "--status-only"])).grid(row=0, column=1, sticky="ew", padx=(6, 0), pady=(0, 10))
@@ -502,7 +753,7 @@ class LynkcoGui:
         self.secondary_button(grid, "打开项目目录", self.open_folder).grid(row=1, column=1, sticky="ew", padx=(6, 0))
 
     def add_copyright_card(self, parent: tk.Widget) -> None:
-        frame = self.card(parent, "版权信息")
+        frame = self.card(parent, "关于")
         items = [
             "作者：LongSir0419",
             "License：MIT",
@@ -512,27 +763,52 @@ class LynkcoGui:
             "非官方项目，仅供学习研究和个人自动化使用。",
         ]
         for item in items:
-            ctk.CTkLabel(frame, text=item, text_color=MUTED, anchor="w", justify="left", wraplength=820).pack(fill="x", padx=16, pady=2)
+            ctk.CTkLabel(frame, text=item, text_color=MUTED, anchor="w", justify="left", wraplength=720, font=app_font(12)).pack(fill="x", padx=18, pady=2)
+        ctk.CTkFrame(frame, fg_color="transparent", height=10).pack()
 
     def add_output(self, parent: tk.Widget) -> None:
-        frame = ctk.CTkFrame(parent, fg_color=SURFACE, corner_radius=8, border_width=1, border_color=BORDER)
-        frame.pack(fill="both", expand=True, padx=12, pady=12)
+        frame = ctk.CTkFrame(parent, fg_color=LOG_BG, corner_radius=14, border_width=1, border_color="#1E293B")
+        frame.pack(fill="both", expand=True, padx=8, pady=4)
         top = ctk.CTkFrame(frame, fg_color="transparent")
-        top.pack(fill="x", padx=14, pady=(12, 6))
-        ctk.CTkLabel(top, text="运行日志", text_color=TEXT, font=ctk.CTkFont(size=15, weight="bold")).pack(side="left")
-        ctk.CTkLabel(top, textvariable=self.output_var, text_color=GREEN).pack(side="right")
+        top.pack(fill="x", padx=18, pady=(14, 8))
+        ctk.CTkLabel(top, text="实时输出", text_color="#F8FAFC", font=app_font(15, "bold")).pack(side="left")
+        ctk.CTkLabel(top, textvariable=self.output_var, text_color=LOG_MUTED, font=app_font(12)).pack(side="left", padx=(12, 0))
+        ctk.CTkButton(
+            top,
+            text="复制日志",
+            command=self.copy_log,
+            height=30,
+            width=84,
+            corner_radius=8,
+            fg_color="#1E293B",
+            hover_color="#334155",
+            text_color="#CBD5E1",
+            font=app_font(12),
+        ).pack(side="right")
+        ctk.CTkButton(
+            top,
+            text="清空",
+            command=self.clear_log,
+            height=30,
+            width=64,
+            corner_radius=8,
+            fg_color="#1E293B",
+            hover_color="#334155",
+            text_color="#CBD5E1",
+            font=app_font(12),
+        ).pack(side="right", padx=(0, 8))
         self.output = ctk.CTkTextbox(
             frame,
-            fg_color="#f8fbfc",
-            text_color=TEXT,
-            corner_radius=8,
-            border_width=1,
-            border_color="#e0eaee",
+            fg_color=LOG_BG,
+            text_color=LOG_TEXT,
+            corner_radius=10,
+            border_width=0,
             wrap="word",
-            font=ctk.CTkFont(size=14),
+            font=mono_font(13),
         )
-        self.output.pack(fill="both", expand=True, padx=14, pady=(0, 14))
+        self.output.pack(fill="both", expand=True, padx=12, pady=(0, 12))
 
+    # ------------------------------------------------------------------ 状态与数据
     @staticmethod
     def time_parts(value: str) -> tuple[str, str]:
         match = re.fullmatch(r"\s*([01]?\d|2[0-3]):([0-5]\d)\s*", value or "")
@@ -566,6 +842,7 @@ class LynkcoGui:
         self.save_config()
         if self.daily_enabled.get():
             self.toggle_daily()
+        self.update_schedule_summary()
 
     def collect_values(self) -> dict[str, str]:
         values = dict(self.values)
@@ -623,6 +900,7 @@ class LynkcoGui:
         ENV_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
         self.values = values
         self.output_var.set("配置已保存")
+        self.set_pill("已保存", "ok")
 
     def toggle_secret(self) -> None:
         self.secret_visible.set(not self.secret_visible.get())
@@ -637,11 +915,40 @@ class LynkcoGui:
             return sys.executable
         return self.values.get("PYTHON_EXE") or sys.executable
 
+    def set_pill(self, text: str, kind: str = "idle") -> None:
+        self.pill_var.set(text)
+        if self.status_pill is None:
+            return
+        colors = {
+            "idle": (ACCENT_SOFT, ACCENT),
+            "running": ("#FEF3C7", "#B45309"),
+            "ok": ("#DCFCE7", "#166534"),
+            "error": ("#FEE2E2", "#B91C1C"),
+        }
+        bg, fg = colors.get(kind, colors["idle"])
+        self.status_pill.configure(fg_color=bg, text_color=fg)
+
     def append_output(self, text: str) -> None:
+        safe_text = redact(text)
+        self.current_output += safe_text
         if self.output is None:
             return
-        self.output.insert("end", redact(text))
+        self.output.insert("end", safe_text)
         self.output.see("end")
+
+    def clear_log(self) -> None:
+        self.current_output = ""
+        if self.output is not None:
+            self.output.delete("1.0", "end")
+        self.output_var.set("日志已清空")
+
+    def copy_log(self) -> None:
+        if self.output is None:
+            return
+        text = self.output.get("1.0", "end").strip()
+        self.root.clipboard_clear()
+        self.root.clipboard_append(text)
+        self.output_var.set("日志已复制")
 
     def set_running(self, running: bool, status: str) -> None:
         self.running = running
@@ -652,6 +959,14 @@ class LynkcoGui:
                 button.configure(state=state)
             except tk.TclError:
                 self.buttons.remove(button)
+        if running:
+            self.set_pill("运行中", "running")
+        elif status == "成功":
+            self.set_pill("运行成功", "ok")
+        elif "失败" in status:
+            self.set_pill("执行失败", "error")
+        else:
+            self.set_pill("就绪", "idle")
 
     def prepare_run(self, status: str) -> bool:
         if self.running:
@@ -659,16 +974,69 @@ class LynkcoGui:
             self.append_output("\n任务正在运行，请等待当前任务结束。\n")
             return False
         self.save_config()
-        if hasattr(self, "tabs"):
-            self.tabs.set(self.log_page_name)
+        self.show_page("logs")
         if self.output is not None:
             self.output.delete("1.0", "end")
+        self.current_output = ""
         self.set_running(True, status)
         self.append_output(f"{status}\n")
         return True
 
     def finish_run(self, status: str) -> None:
         self.set_running(False, status)
+        self.update_overview_from_text(self.current_output)
+        self.refresh_switches()
+
+    def update_overview_from_text(self, text: str) -> None:
+        if not text:
+            return
+        patterns = [
+            (self.stat_continue_var, r"连续签到：\s*([^\s\n]+)", "continueDays"),
+            (self.stat_card_var, r"补签卡：\s*([^\s\n]+)", "signCardNumber"),
+            (self.stat_points_var, r"当前积分：\s*([^\s\n]+)", "points"),
+            (self.stat_energy_var, r"当前能量体：\s*([^\s\n]+)", "energy"),
+        ]
+        for variable, pattern, json_key in patterns:
+            matches = re.findall(pattern, text)
+            if not matches:
+                matches = re.findall(rf'"{json_key}"\s*:\s*"?([^",\s\n}}]+)"?', text)
+            if matches:
+                variable.set(str(matches[-1]).strip())
+        names = re.findall(r"你好，([^\n]+)", text)
+        if not names:
+            names = re.findall(r'"accountName"\s*:\s*"([^"]+)"', text)
+        if names:
+            self.account_var.set(f"你好，{names[-1].strip()}")
+
+    def load_latest_summary(self) -> None:
+        log_file = ROOT / "logs" / (time.strftime("%Y-%m-%d") + ".log")
+        if not log_file.exists():
+            return
+        try:
+            text = log_file.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return
+        self.update_overview_from_text(text)
+
+    def update_schedule_summary(self) -> None:
+        if is_windows():
+            if self.daily_enabled.get():
+                mode = f"每天 {self.schedule_trigger_time()} 触发"
+                if self.random_minutes_enabled.get():
+                    mode += "，随机等待 0–59 分钟"
+                summary = f"每日定时：已启用（{mode}）"
+            else:
+                summary = "每日定时：未启用"
+            if self.startup_enabled.get():
+                summary += "\n开机登录：已启用"
+            else:
+                summary += "\n开机登录：未启用"
+        elif is_macos():
+            summary = "每日定时：" + ("已启用" if self.daily_enabled.get() else "未启用")
+            summary += "\n开机登录：" + ("已启用" if self.startup_enabled.get() else "未启用")
+        else:
+            summary = "当前系统不支持本地计划任务"
+        self.schedule_summary_var.set(summary)
 
     def run_command(self, command: list[str]) -> None:
         if not self.prepare_run("运行中，正在请求接口..."):
@@ -921,7 +1289,14 @@ class LynkcoGui:
 
     def command_ok(self, command: list[str]) -> bool:
         try:
-            proc = subprocess.run(command, capture_output=True, text=True, timeout=8)
+            proc = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                encoding=self.command_output_encoding(command),
+                errors="replace",
+                timeout=8,
+            )
             return proc.returncode == 0
         except OSError:
             return False
@@ -934,6 +1309,7 @@ class LynkcoGui:
             uid = str(os.getuid())
             self.daily_enabled.set(self.command_ok(["launchctl", "print", f"gui/{uid}/{MACOS_DAILY_LABEL}"]))
             self.startup_enabled.set(self.command_ok(["launchctl", "print", f"gui/{uid}/{MACOS_STARTUP_LABEL}"]))
+        self.update_schedule_summary()
 
     def open_url(self, url: str) -> None:
         webbrowser.open(url)
@@ -949,9 +1325,13 @@ class LynkcoGui:
 
 def main() -> int:
     ctk.set_appearance_mode("light")
-    ctk.set_default_color_theme("green")
     root = ctk.CTk()
     LynkcoGui(root)
+    root.update_idletasks()
+    width, height = 1120, 760
+    x = max(0, (root.winfo_screenwidth() - width) // 2)
+    y = max(0, (root.winfo_screenheight() - height) // 2)
+    root.geometry(f"{width}x{height}+{x}+{y}")
     root.mainloop()
     return 0
 
