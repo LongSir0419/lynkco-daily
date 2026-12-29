@@ -54,6 +54,20 @@ lynkco-daily/
 - 支持 GitHub Actions 每日定时执行（`workflow_dispatch` 可手动触发）
 - GitHub Actions 可构建 Windows `.exe`
 
+## 界面预览
+
+> 以下截图为演示数据，已使用占位账号、占位 token 和示例数值，不包含真实隐私信息。
+
+![概览](docs/images/ui-overview.png)
+
+| 账号配置 | 通知配置 |
+| --- | --- |
+| ![账号配置](docs/images/ui-account.png) | ![通知配置](docs/images/ui-notify.png) |
+
+| 定时部署 | 运行日志 |
+| --- | --- |
+| ![定时部署](docs/images/ui-automation.png) | ![运行日志](docs/images/ui-logs.png) |
+
 ## 安全提醒
 
 `refreshToken` 和签名密钥等同于长期登录凭证，泄露后别人可能复用你的登录状态。请不要把下面这些内容上传到 GitHub、Issue、截图、日志或群聊：
