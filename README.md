@@ -144,6 +144,8 @@ python lynkco_daily.py --latest-article
 
 ## 常用命令
 
+更多 Windows 计划任务、手动运行和排查命令见 [常用命令速查](docs/commands.md)。
+
 查看脚本会选择哪篇文章：
 
 ```bash
@@ -303,7 +305,7 @@ python .\lynkco_gui.py
 创建或修改计划任务需要以管理员身份运行 GUI。计划任务会执行：
 
 ```text
-"<Python 路径>" "D:\PROJECT\Py\lynkco-daily\lynkco_auto.py" --scheduled
+"<Python 路径>" "<项目目录>\lynkco_auto.py" --scheduled
 ```
 
 查询当前计划任务：
