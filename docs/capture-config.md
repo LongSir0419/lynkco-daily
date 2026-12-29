@@ -2,87 +2,76 @@
 
 本文用于说明如何抓取自己账号运行脚本所需的配置字段，以及签名配置（`lynkco_private.py` 中的 5 项）的来源和验证方式。不要抓取、保存或传播他人账号数据，也不要把真实密钥写入文档或提交到仓库。
 
-## 一、抓包环境
+## 一、iOS 抓包（推荐使用 Stream）
 
-### 准备
+### 1. 安装 Stream
 
-- 电脑安装 Fiddler Classic、Fiddler Everywhere 或 Stream 等抓包工具
-- 手机已安装领克 App（当前适配 4.3.3）
-- 电脑和手机连接同一个局域网
+在 iPhone App Store 搜索「抓包」（Stream）并安装。该 App 支持 HTTPS 抓包，并在记录详情里导出请求和响应内容。
 
-### 配置 Fiddler（以 Classic 为例）
+### 2. 安装并信任证书
 
-1. 打开 Fiddler。
-2. 进入 `Tools` -> `Options` -> `HTTPS`。
-3. 勾选 `Capture HTTPS CONNECTs` 和 `Decrypt HTTPS traffic`。
-4. 按提示安装并信任 Fiddler 根证书。
-5. 进入 `Tools` -> `Options` -> `Connections`。
-6. 勾选 `Allow remote computers to connect`。
-7. 记录监听端口，默认是 `8888`。
-8. 重启 Fiddler。
+首次打开 Stream 时按引导操作：
 
-查看电脑局域网 IP：
+1. 在 Stream 内点击「安装证书」/「HTTPS 证书」，按提示下载描述文件。
+2. 打开 iPhone `设置`，在顶部或 `通用 → VPN 与设备管理` 中安装该描述文件。
+3. 进入 `设置 → 通用 → 关于本机 → 证书信任设置`，打开 Stream 证书的「完全信任」开关。
+4. 回到 Stream，按引导安装 VPN 描述文件并允许添加 VPN 配置。
 
-```powershell
-ipconfig
-```
+如果证书未安装或未开启完全信任，只能看到 CONNECT 隧道，看不到 HTTPS 明文。
 
-常见格式为 `192.168.x.x`。
+### 3. 开始抓包
 
-### 配置手机代理
+1. 打开 Stream，进入抓包页面，点击「开始抓包」。
+2. 确认 VPN 已连接（状态栏出现 VPN 图标）。
+3. 切换到领克 App，进行要抓取的操作：
+   - 抓登录：退出账号 → 用验证码重新登录
+   - 抓签到：进入签到页面或点击签到
+4. 操作完成后回到 Stream，点击「停止抓包」。
 
-在手机 Wi-Fi 设置中，将当前 Wi-Fi 的代理改为手动：
+### 4. 筛选请求
 
-```text
-服务器：电脑局域网 IP
-端口：8888
-```
-
-用手机浏览器访问 `http://电脑局域网IP:8888` 下载并安装 Fiddler 证书。
-
-iOS 还需要到：
-
-```text
-设置 -> 通用 -> 关于本机 -> 证书信任设置
-```
-
-打开对应证书的完全信任。
-
-如果 App 无法联网或抓包工具看不到解密内容，先恢复手机代理和证书设置。本文不提供绕过证书校验的步骤。
-
-## 二、抓取登录接口
-
-1. 清空当前抓包会话。
-2. 手机打开领克 App。
-3. 退出当前账号。
-4. 重新用验证码登录。
-5. 搜索登录接口：
-
-```text
-/auth/login/mobileCodeLogin
-```
-
-常见 Host：
+在 Stream 的记录列表里按域名或路径搜索：
 
 ```text
 app-services.lynkco.com.cn
 app-api-gw-toc.lynkco.com
 ```
 
-从请求 URL 和响应 JSON 中获取 `.env` 字段：
+登录接口搜索：
 
-| 来源 | 字段 |
+```text
+/auth/login/mobileCodeLogin
+```
+
+签到接口搜索：
+
+```text
+/up/api/v1/user/sign
+```
+
+点击对应记录进入详情：
+
+- 查看 **请求 URL**：找 `deviceId`、`deviceType`、`appVersion`
+- 查看 **请求头（Headers）**：找 `X-Ca-Key`、`X-Ca-Signature-*` 等
+- 查看 **请求体（Body）**：确认接口参数
+- 查看 **响应（Response）**：找 `refreshToken`、`token` 等字段
+
+### 5. 记录字段对应关系
+
+#### `.env`
+
+| 抓包来源 | 对应字段 |
 | --- | --- |
-| 请求 URL 参数 | `deviceId` → `LYNKCO_DEVICE_ID` |
-| 请求 URL 参数 | `deviceType` → `LYNKCO_DEVICE_TYPE` |
-| 请求 URL 参数 | `appVersion` → `LYNKCO_APP_VERSION` |
-| 响应 `data.centerTokenDto.refreshToken` | `LYNKCO_REFRESH_TOKEN` |
+| 登录请求 URL 参数 `deviceId` | `LYNKCO_DEVICE_ID` |
+| 登录请求 URL 参数 `deviceType` | `LYNKCO_DEVICE_TYPE` |
+| 登录请求 URL 参数 `appVersion` | `LYNKCO_APP_VERSION` |
+| 登录响应 `data.centerTokenDto.refreshToken` | `LYNKCO_REFRESH_TOKEN` |
 
 填入 `.env`：
 
 ```env
 LYNKCO_DEVICE_ID=登录接口 URL 里的 deviceId
-LYNKCO_DEVICE_TYPE=IOS 或 ANDROID
+LYNKCO_DEVICE_TYPE=IOS
 LYNKCO_APP_VERSION=登录接口 URL 里的 appVersion
 LYNKCO_REFRESH_TOKEN=bearer...
 ```
@@ -95,7 +84,7 @@ LYNKCO_ACCOUNT_NAME=
 
 不填时脚本会尽量从接口返回中读取。
 
-## 三、抓取签到接口（可选，用于确认原生签名）
+#### 签到接口（用于确认原生签名）
 
 当前 App 4.3.3 的签到写接口为：
 
@@ -104,9 +93,7 @@ POST /up/api/v1/user/sign/upgrade/secured
 Host: app-api-gw-toc.lynkco.com
 ```
 
-（部分版本使用 `/up/api/v1/user/sign/upgrade`）。
-
-在抓包工具中搜索 `user/sign`，找到 `POST` 的签到请求，重点看请求头：
+部分版本路径为 `/up/api/v1/user/sign/upgrade`。在 Stream 里找到这条 `POST` 记录，重点看请求头：
 
 ```text
 X-Ca-Key: ...
@@ -120,9 +107,26 @@ token: bearer...
 Date: ...
 ```
 
-其中 `X-Ca-Key` 就是 App 原生签名使用的 key（对应 `LYNKCO_NATIVE_CA_KEY`），它可能随 App 版本轮换，以当前抓包为准。
+其中 `X-Ca-Key` 是 App 原生签名使用的 key（对应 `LYNKCO_NATIVE_CA_KEY`），可能随 App 版本轮换，以当前抓包为准。
 
-## 四、`lynkco_private.py` 中的 5 个签名配置怎么来
+### 6. 抓包结束后的清理
+
+1. 在 Stream 中点击「停止抓包」。
+2. 在 iPhone `设置 → VPN` 中关闭或删除 Stream 的 VPN 配置。
+3. 如果不再使用抓包工具，可在 `设置 → 通用 → VPN 与设备管理` 中移除描述文件，并关闭证书信任。
+4. 不要把抓包记录、截图、token、设备 ID 或签名配置发到群里或公开仓库。
+
+## 二、电脑 Fiddler 抓包（备选）
+
+不会使用 Stream 时，也可以用电脑 Fiddler 代理抓包：
+
+1. 打开 Fiddler → `Tools → Options → HTTPS`，勾选 `Capture HTTPS CONNECTs`、`Decrypt HTTPS traffic` 并信任根证书。
+2. `Tools → Options → Connections` 勾选 `Allow remote computers to connect`，确认端口默认 `8888`，重启 Fiddler。
+3. 用 `ipconfig` 查看电脑局域网 IP，在 iPhone Wi-Fi 中配置手动 HTTP 代理为 `电脑IP:8888`。
+4. 用手机浏览器访问 `http://电脑IP:8888` 下载并安装 Fiddler 证书，到 `设置 → 通用 → 关于本机 → 证书信任设置` 开启完全信任。
+5. 抓包完成后关闭手机代理和 Fiddler HTTPS 解密。
+
+## 三、`lynkco_private.py` 中的 5 个签名配置怎么来
 
 先复制模板：
 
@@ -163,7 +167,7 @@ SECRETS = {
 
 ### 2. `LYNKCO_NATIVE_CA_KEY`
 
-来自第三节签到抓包请求头里的 `X-Ca-Key`。App 不同版本可能轮换该 key，以当前抓包为准。
+来自签到抓包请求头里的 `X-Ca-Key`。App 不同版本可能轮换该 key，以当前抓包为准。
 
 ### 3. `LYNKCO_NATIVE_CA_SECRET`
 
@@ -207,7 +211,7 @@ LYNKCO_NATIVE_CA_SECRET
 
 工作流会把 Secrets 注入为环境变量运行，runner 每次都是全新环境。
 
-## 五、验证配置
+## 四、验证配置
 
 先检查账号状态：
 
@@ -222,12 +226,3 @@ python .\lynkco_auto.py
 ```
 
 看到连续签到、补签卡、积分、能量体等摘要后，说明基础配置和签名可用。
-
-## 六、收尾
-
-抓包完成后：
-
-1. 关闭手机 Wi-Fi 代理。
-2. 关闭 Fiddler HTTPS 解密。
-3. 妥善保存 `.env` 和 `lynkco_private.py`，确认它们仍在 `.gitignore` 中。
-4. 不要公开抓包文件、截图、token、设备 ID 或签名配置。
