@@ -95,11 +95,11 @@ python .\lynkco_auto.py --status-only
 
 ## GitHub Actions 定时任务
 
-工作流文件：`.github/workflows/daily.yml`
+采用「公开代码仓库 + 私有运行仓库」方案：私有仓库（例如 `lynkco-daily-runner`）只放 `.github/workflows/daily.yml`，每次运行自动 clone 公开仓库最新代码；Secrets 只填在私有仓库中，执行日志不公开。
 
-- 手动触发：仓库页面 → **Actions** → **Lynkco Daily** → **Run workflow**
+- 手动触发：私有运行仓库页面 → **Actions** → **Lynkco Daily Runner** → **Run workflow**
 - 默认定时：每天 UTC `02:00`（北京时间 `10:00`）
-- 需要配置的 Secrets（`Settings → Secrets and variables → Actions`）：
+- 需要配置的 Secrets（私有运行仓库的 `Settings → Secrets and variables → Actions`）：
 
 ```text
 LYNKCO_REFRESH_TOKEN

@@ -206,7 +206,7 @@ token:{accessToken}
 
 ### 4. 在 GitHub Actions 中使用
 
-如果使用仓库内置的 `.github/workflows/daily.yml`，不需要把 `.env` 和 `lynkco_private.py` 提交到仓库，而是在 GitHub `Settings → Secrets and variables → Actions` 中配置同名 Secret：
+如果使用 GitHub Actions 定时任务（私有运行仓库中的 `.github/workflows/daily.yml`），不需要把 `.env` 和 `lynkco_private.py` 提交到仓库，而是在私有运行仓库的 `Settings → Secrets and variables → Actions` 中配置同名 Secret：
 
 ```text
 LYNKCO_REFRESH_TOKEN

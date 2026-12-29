@@ -21,7 +21,7 @@
 | [抓包获取配置与签名密钥说明](docs/capture-config.md) | iOS / Android 使用 Stream 抓包（含 Fiddler 备选）、`.env` 字段对照、`lynkco_private.py` 5 个签名密钥的来源与验证方法、GitHub Actions Secrets 配置 |
 | [常用命令速查](docs/commands.md) | Windows 计划任务创建/查询/启停/删除、手动运行与排查、日志查看、后台运行、GitHub Actions 手动触发和关键 `.env` 配置 |
 | [Windows 定时任务部署](docs/deployment/windows.md) | Windows 计划任务 / 桌面面板部署：Python 路径、随机分钟、开机执行、验证与运行条件 |
-| [GitHub Actions 定时任务部署](docs/deployment/github-actions.md) | `.github/workflows/daily.yml` 的触发方式、执行流程、环境变量、Secrets 配置、通知启用和排查说明 |
+| [GitHub Actions 定时任务部署](docs/deployment/github-actions.md) | 公开代码仓库 + 私有运行仓库方案：私有 runner workflow、触发方式、环境变量、Secrets 配置、通知启用和排查说明 |
 
 ## 目录结构
 
@@ -37,7 +37,6 @@ lynkco-daily/
 │       ├── windows.md          # Windows 定时任务部署
 │       └── github-actions.md   # GitHub Actions 定时任务部署
 └── .github/workflows/
-    ├── daily.yml               # 每日定时任务 workflow
     └── package.yml             # Windows 安装包构建 workflow
 ```
 
@@ -51,7 +50,7 @@ lynkco-daily/
 - 支持桌面配置面板，配置、运行、定时开关都可以本地填写
 - 支持 Windows 计划任务、随机分钟触发、开机登录后执行
 - 支持签到后分享前随机等待
-- 支持 GitHub Actions 每日定时执行（`workflow_dispatch` 可手动触发）
+- 支持 GitHub Actions 每日定时执行（私有 runner 仓库，`workflow_dispatch` 可手动触发）
 - GitHub Actions 可构建 Windows `.exe`
 
 ## 界面预览
@@ -339,7 +338,7 @@ LYNKCO_HITOKOTO=0
 | 部署方式 | 适用场景 | 说明 |
 | --- | --- | --- |
 | [Windows 定时任务](docs/deployment/windows.md) | 电脑白天通常开机 | 使用 Windows 计划任务 + 桌面配置面板，支持随机分钟、开机登录后执行 |
-| [GitHub Actions 定时任务](docs/deployment/github-actions.md) | 不想依赖本机开机状态 | 云端 runner 每天 UTC 02:00（北京时间 10:00）执行，需要配置 7 个 Secrets |
+| [GitHub Actions 定时任务](docs/deployment/github-actions.md) | 不想依赖本机开机状态 | 私有 runner 仓库每天 UTC 02:00（北京时间 10:00）运行，自动拉取公开仓库最新代码，日志不公开 |
 
 ### Windows 定时任务
 
@@ -360,7 +359,9 @@ python .\lynkco_gui.py
 
 ### GitHub Actions 定时任务
 
-工作流位于 `.github/workflows/daily.yml`，需要在仓库 `Settings → Secrets and variables → Actions` 配置：
+采用「公开仓库只放代码 + 私有仓库只跑 Actions」的方式，公开仓库不保存 Secrets，也不运行每日定时任务；私有运行仓库（例如 `lynkco-daily-runner`）每次执行自动 clone 公开仓库最新代码。
+
+在**私有运行仓库**的 `Settings → Secrets and variables → Actions` 配置：
 
 ```text
 LYNKCO_REFRESH_TOKEN
@@ -372,7 +373,7 @@ LYNKCO_NATIVE_CA_KEY
 LYNKCO_NATIVE_CA_SECRET
 ```
 
-配置完成后到 `Actions → Lynkco Daily → Run workflow` 手动验证一次。完整说明、环境变量、通知启用和排查见 [GitHub Actions 定时任务部署](docs/deployment/github-actions.md)。
+配置完成后到私有仓库 `Actions → Lynkco Daily Runner → Run workflow` 手动验证一次。完整 workflow 内容、环境变量、通知启用和排查见 [GitHub Actions 定时任务部署](docs/deployment/github-actions.md)。
 
 ## License
 
