@@ -191,6 +191,22 @@ token:{accessToken}
 
 各段以 `\n` 连接。只读接口使用另一套 H5 签名（旧 key），不要把两套 key/secret 混用。
 
+### 4. 在 GitHub Actions 中使用
+
+如果使用仓库内置的 `.github/workflows/daily.yml`，不需要把 `.env` 和 `lynkco_private.py` 提交到仓库，而是在 GitHub `Settings → Secrets and variables → Actions` 中配置同名 Secret：
+
+```text
+LYNKCO_REFRESH_TOKEN
+LYNKCO_DEVICE_ID
+LYNKCO_APP_CODE
+LYNKCO_CA_KEY
+LYNKCO_CA_SECRET
+LYNKCO_NATIVE_CA_KEY
+LYNKCO_NATIVE_CA_SECRET
+```
+
+工作流会把 Secrets 注入为环境变量运行，runner 每次都是全新环境。
+
 ## 五、验证配置
 
 先检查账号状态：

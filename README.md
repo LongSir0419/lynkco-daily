@@ -7,7 +7,7 @@
 ## 适合谁用
 
 - 想每天自动签到、自动完成分享任务的个人用户。
-- 想在 Windows 上通过计划任务或桌面配置面板管理定时执行的用户。
+- 想在 Windows 上通过计划任务、桌面配置面板或 GitHub Actions 管理定时执行的用户。
 - 能自己准备 `refreshToken`、设备信息和签名配置的用户。
 
 本项目不是领克官方项目。使用前请先阅读 [免责声明](DISCLAIMER.md)。
@@ -24,6 +24,7 @@
 - 支持桌面配置面板，配置、运行、定时开关都可以本地填写
 - 支持 Windows 计划任务、随机分钟触发、开机登录后执行
 - 支持签到后分享前随机等待
+- 支持 GitHub Actions 每日定时执行（`workflow_dispatch` 可手动触发）
 - GitHub Actions 可构建 Windows `.exe`
 
 ## 安全提醒
@@ -34,6 +35,7 @@
 - `lynkco_private.py`
 - `lynkco_token.json`
 - `lynkco_device.json`
+- GitHub Actions Secrets 的明文值
 - 手机号、验证码
 - `token` / `refreshToken`
 - `deviceId` / `hardwareDeviceId`
@@ -317,6 +319,47 @@ Get-Content .\logs\$(Get-Date -Format yyyy-MM-dd).log -Tail 80
 ```
 
 电脑锁屏时计划任务可以正常运行；睡眠、休眠、关机或注销时不会执行。
+
+## GitHub Actions 定时
+
+仓库内置了工作流 `.github/workflows/daily.yml`：
+
+- 定时触发：每天 UTC `02:00`（北京时间 `10:00`），对应 cron `0 2 * * *`
+- 手动触发：Actions 页面选择 **Lynkco Daily** → `Run workflow`
+- 执行命令：`python lynkco_auto.py --scheduled`
+- 随机等待：触发后 0~59 分钟随机执行；签到后分享前再随机等待 60~179 秒
+- 任务超时：单次执行 `LYNKCO_AUTO_TIMEOUT=360`，job 超时 90 分钟
+- 并发控制：同一时间只保留一个 `lynkco-daily` 任务
+
+### 配置 Secrets
+
+在仓库 `Settings → Secrets and variables → Actions` 中新增以下 Secret（名称必须一致）：
+
+| Secret 名称 | 说明 |
+| --- | --- |
+| `LYNKCO_REFRESH_TOKEN` | 长期登录凭证，取自本地 `.env` |
+| `LYNKCO_DEVICE_ID` | 设备 ID，取自本地 `.env` |
+| `LYNKCO_APP_CODE` | H5 网关 AppCode |
+| `LYNKCO_CA_KEY` | H5 网关签名 key |
+| `LYNKCO_CA_SECRET` | H5 网关签名 secret |
+| `LYNKCO_NATIVE_CA_KEY` | 4.3.3 原生签名 key |
+| `LYNKCO_NATIVE_CA_SECRET` | 4.3.3 原生签名 secret |
+
+后 5 项对应本地 `lynkco_private.py` 的 `SECRETS`，详见 [抓包获取配置与签名密钥说明](docs/capture-config.md)。工作流会把这些 Secrets 注入为环境变量，runner 上不需要 `.env` 和 `lynkco_private.py`。
+
+### 启用通知（可选）
+
+工作流默认 `LYNKCO_NOTIFY: "0"`。需要推送通知时：
+
+1. 在 Secrets 中添加对应渠道的变量（例如 `LYNKCO_PUSHPLUS_TOKEN`、`LYNKCO_SERVERCHAN_SENDKEY`、`LYNKCO_BARK_URL`、`LYNKCO_NOTIFY_WEBHOOK`）。
+2. 在 `.github/workflows/daily.yml` 的 `Run daily task` 步骤里把对应变量映射到 `env`，并将 `LYNKCO_NOTIFY` 改为 `"1"`。
+
+### 注意事项
+
+- 公开仓库的 Actions 运行日志对所有人可见，日志里会显示账号昵称、积分等信息；不要输出原始 token 或密钥。
+- GitHub cron 可能延迟几分钟到十几分钟触发，叠加随机延迟属于正常现象。
+- 公开仓库连续 60 天无提交时，GitHub 可能自动停用 schedule 触发器，需要到 Actions 页面重新启用。
+- 如果同时使用本地 Windows 定时任务，请只保留一个，避免两边用同一个 `refreshToken` 同时刷新。
 
 ## License
 
