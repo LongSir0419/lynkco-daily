@@ -2,6 +2,8 @@
 
 对应工作流文件：`.github/workflows/daily.yml`
 
+另一种方式是 [Windows 定时任务部署](windows.md)，两者建议只选一个，避免同一个 `refreshToken` 并发刷新。
+
 该工作流用于在 GitHub 托管 runner（`ubuntu-latest`）上每天自动执行领克签到和分享任务，不需要本地电脑开机。
 
 ## 触发方式
@@ -81,7 +83,7 @@ python lynkco_auto.py --scheduled
 | `LYNKCO_NATIVE_CA_KEY` | 4.3.3 原生签名 key |
 | `LYNKCO_NATIVE_CA_SECRET` | 4.3.3 原生签名 secret |
 
-后 5 项对应本地 `lynkco_private.py` 的 `SECRETS`，来源和验证方法见 [抓包获取配置与签名密钥说明](capture-config.md)。不要把真实值写进 workflow 文件或提交到仓库。
+后 5 项对应本地 `lynkco_private.py` 的 `SECRETS`，来源和验证方法见 [抓包获取配置与签名密钥说明](../capture-config.md)。不要把真实值写进 workflow 文件或提交到仓库。
 
 ## 启用通知（可选）
 

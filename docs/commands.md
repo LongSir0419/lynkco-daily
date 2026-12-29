@@ -111,7 +111,7 @@ LYNKCO_NATIVE_CA_KEY
 LYNKCO_NATIVE_CA_SECRET
 ```
 
-详细说明见 [README 的 GitHub Actions 定时章节](../README.md#github-actions-定时)。
+详细说明见 [GitHub Actions 定时任务部署](deployment/github-actions.md)。
 
 ## 关键配置（`.env`）
 

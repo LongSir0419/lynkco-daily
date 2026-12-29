@@ -20,7 +20,8 @@
 | --- | --- |
 | [抓包获取配置与签名密钥说明](docs/capture-config.md) | iOS / Android 使用 Stream 抓包（含 Fiddler 备选）、`.env` 字段对照、`lynkco_private.py` 5 个签名密钥的来源与验证方法、GitHub Actions Secrets 配置 |
 | [常用命令速查](docs/commands.md) | Windows 计划任务创建/查询/启停/删除、手动运行与排查、日志查看、后台运行、GitHub Actions 手动触发和关键 `.env` 配置 |
-| [GitHub Actions 定时任务说明](docs/github-actions.md) | `.github/workflows/daily.yml` 的触发方式、执行流程、环境变量、Secrets 配置、通知启用和排查说明 |
+| [Windows 定时任务部署](docs/deployment/windows.md) | Windows 计划任务 / 桌面面板部署：Python 路径、随机分钟、开机执行、验证与运行条件 |
+| [GitHub Actions 定时任务部署](docs/deployment/github-actions.md) | `.github/workflows/daily.yml` 的触发方式、执行流程、环境变量、Secrets 配置、通知启用和排查说明 |
 
 ## 功能
 
@@ -295,81 +296,47 @@ LYNKCO_HITOKOTO_URL=https://v1.hitokoto.cn/?encode=json&charset=utf-8
 LYNKCO_HITOKOTO=0
 ```
 
-## Windows 定时
+## 部署
 
-打开桌面配置面板：
+项目提供两种定时部署方式，按需二选一，不要同时启用（同一个 `refreshToken` 并发刷新可能异常）：
+
+| 部署方式 | 适用场景 | 说明 |
+| --- | --- | --- |
+| [Windows 定时任务](docs/deployment/windows.md) | 电脑白天通常开机 | 使用 Windows 计划任务 + 桌面配置面板，支持随机分钟、开机登录后执行 |
+| [GitHub Actions 定时任务](docs/deployment/github-actions.md) | 不想依赖本机开机状态 | 云端 runner 每天 UTC 02:00（北京时间 10:00）执行，需要配置 7 个 Secrets |
+
+### Windows 定时任务
+
+管理员身份运行桌面配置面板：
 
 ```powershell
 python .\lynkco_gui.py
 ```
 
-在“自动化”页按需设置：
+在「自动化」页设置：
 
-- **每日定时执行**：每天按选定时间触发；Windows 使用计划任务，默认 `10:00`
-- **随机分钟执行**：开启后按整点触发，实际执行时间在 0~59 分钟内随机；关闭后按指定分钟执行
-- **开机登录后执行一次**：登录系统后自动跑一次，用于补偿电脑关机错过的每日任务
-- **Python 路径**：建议填写 conda 环境中 `python.exe` 的完整路径，避免计划任务解析到其他 Python
+- 每日定时执行：默认每天 `10:00`
+- 随机分钟执行：整点触发后在 0~59 分钟内随机执行
+- 开机登录后执行一次：补偿关机错过的任务
+- Python 路径：填写 conda 环境下 `python.exe` 的完整路径
 
-创建或修改计划任务需要以管理员身份运行 GUI。计划任务会执行：
+完整步骤、PowerShell 创建命令、验证与排查见 [Windows 定时任务部署](docs/deployment/windows.md)。
+
+### GitHub Actions 定时任务
+
+工作流位于 `.github/workflows/daily.yml`，需要在仓库 `Settings → Secrets and variables → Actions` 配置：
 
 ```text
-"<Python 路径>" "<项目目录>\lynkco_auto.py" --scheduled
+LYNKCO_REFRESH_TOKEN
+LYNKCO_DEVICE_ID
+LYNKCO_APP_CODE
+LYNKCO_CA_KEY
+LYNKCO_CA_SECRET
+LYNKCO_NATIVE_CA_KEY
+LYNKCO_NATIVE_CA_SECRET
 ```
 
-查询当前计划任务：
-
-```powershell
-schtasks /Query /TN "LynkcoDaily" /V /FO LIST
-```
-
-查看日志：
-
-```powershell
-Get-Content .\logs\$(Get-Date -Format yyyy-MM-dd).log -Tail 80
-```
-
-电脑锁屏时计划任务可以正常运行；睡眠、休眠、关机或注销时不会执行。
-
-## GitHub Actions 定时
-
-仓库内置了工作流 `.github/workflows/daily.yml`（详细说明见 [GitHub Actions 定时任务说明](docs/github-actions.md)）：
-
-- 定时触发：每天 UTC `02:00`（北京时间 `10:00`），对应 cron `0 2 * * *`
-- 手动触发：Actions 页面选择 **Lynkco Daily** → `Run workflow`
-- 执行命令：`python lynkco_auto.py --scheduled`
-- 随机等待：触发后 0~59 分钟随机执行；签到后分享前再随机等待 60~179 秒
-- 任务超时：单次执行 `LYNKCO_AUTO_TIMEOUT=360`，job 超时 90 分钟
-- 并发控制：同一时间只保留一个 `lynkco-daily` 任务
-
-### 配置 Secrets
-
-在仓库 `Settings → Secrets and variables → Actions` 中新增以下 Secret（名称必须一致）：
-
-| Secret 名称 | 说明 |
-| --- | --- |
-| `LYNKCO_REFRESH_TOKEN` | 长期登录凭证，取自本地 `.env` |
-| `LYNKCO_DEVICE_ID` | 设备 ID，取自本地 `.env` |
-| `LYNKCO_APP_CODE` | H5 网关 AppCode |
-| `LYNKCO_CA_KEY` | H5 网关签名 key |
-| `LYNKCO_CA_SECRET` | H5 网关签名 secret |
-| `LYNKCO_NATIVE_CA_KEY` | 4.3.3 原生签名 key |
-| `LYNKCO_NATIVE_CA_SECRET` | 4.3.3 原生签名 secret |
-
-后 5 项对应本地 `lynkco_private.py` 的 `SECRETS`，详见 [抓包获取配置与签名密钥说明](docs/capture-config.md)。工作流会把这些 Secrets 注入为环境变量，runner 上不需要 `.env` 和 `lynkco_private.py`。
-
-### 启用通知（可选）
-
-工作流默认 `LYNKCO_NOTIFY: "0"`。需要推送通知时：
-
-1. 在 Secrets 中添加对应渠道的变量（例如 `LYNKCO_PUSHPLUS_TOKEN`、`LYNKCO_SERVERCHAN_SENDKEY`、`LYNKCO_BARK_URL`、`LYNKCO_NOTIFY_WEBHOOK`）。
-2. 在 `.github/workflows/daily.yml` 的 `Run daily task` 步骤里把对应变量映射到 `env`，并将 `LYNKCO_NOTIFY` 改为 `"1"`。
-
-### 注意事项
-
-- 公开仓库的 Actions 运行日志对所有人可见，日志里会显示账号昵称、积分等信息；不要输出原始 token 或密钥。
-- GitHub cron 可能延迟几分钟到十几分钟触发，叠加随机延迟属于正常现象。
-- 公开仓库连续 60 天无提交时，GitHub 可能自动停用 schedule 触发器，需要到 Actions 页面重新启用。
-- 如果同时使用本地 Windows 定时任务，请只保留一个，避免两边用同一个 `refreshToken` 同时刷新。
+配置完成后到 `Actions → Lynkco Daily → Run workflow` 手动验证一次。完整说明、环境变量、通知启用和排查见 [GitHub Actions 定时任务部署](docs/deployment/github-actions.md)。
 
 ## License
 
