@@ -118,7 +118,7 @@ LYNKCO_APP_VERSION=4.3.3
 python .\lynkco_gui.py
 ```
 
-不会获取字段的用户可参考：[Fiddler 抓包获取配置](docs/fiddler-capture.md)。
+不会获取字段的用户可参考：[抓包获取配置与签名密钥说明](docs/capture-config.md)。
 
 ### 4. 测试账号状态
 

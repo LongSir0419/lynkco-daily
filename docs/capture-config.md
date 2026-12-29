@@ -1,0 +1,217 @@
+# 抓包获取配置与签名密钥说明
+
+本文用于说明如何抓取自己账号运行脚本所需的配置字段，以及签名配置（`lynkco_private.py` 中的 5 项）的来源和验证方式。不要抓取、保存或传播他人账号数据，也不要把真实密钥写入文档或提交到仓库。
+
+## 一、抓包环境
+
+### 准备
+
+- 电脑安装 Fiddler Classic、Fiddler Everywhere 或 Stream 等抓包工具
+- 手机已安装领克 App（当前适配 4.3.3）
+- 电脑和手机连接同一个局域网
+
+### 配置 Fiddler（以 Classic 为例）
+
+1. 打开 Fiddler。
+2. 进入 `Tools` -> `Options` -> `HTTPS`。
+3. 勾选 `Capture HTTPS CONNECTs` 和 `Decrypt HTTPS traffic`。
+4. 按提示安装并信任 Fiddler 根证书。
+5. 进入 `Tools` -> `Options` -> `Connections`。
+6. 勾选 `Allow remote computers to connect`。
+7. 记录监听端口，默认是 `8888`。
+8. 重启 Fiddler。
+
+查看电脑局域网 IP：
+
+```powershell
+ipconfig
+```
+
+常见格式为 `192.168.x.x`。
+
+### 配置手机代理
+
+在手机 Wi-Fi 设置中，将当前 Wi-Fi 的代理改为手动：
+
+```text
+服务器：电脑局域网 IP
+端口：8888
+```
+
+用手机浏览器访问 `http://电脑局域网IP:8888` 下载并安装 Fiddler 证书。
+
+iOS 还需要到：
+
+```text
+设置 -> 通用 -> 关于本机 -> 证书信任设置
+```
+
+打开对应证书的完全信任。
+
+如果 App 无法联网或抓包工具看不到解密内容，先恢复手机代理和证书设置。本文不提供绕过证书校验的步骤。
+
+## 二、抓取登录接口
+
+1. 清空当前抓包会话。
+2. 手机打开领克 App。
+3. 退出当前账号。
+4. 重新用验证码登录。
+5. 搜索登录接口：
+
+```text
+/auth/login/mobileCodeLogin
+```
+
+常见 Host：
+
+```text
+app-services.lynkco.com.cn
+app-api-gw-toc.lynkco.com
+```
+
+从请求 URL 和响应 JSON 中获取 `.env` 字段：
+
+| 来源 | 字段 |
+| --- | --- |
+| 请求 URL 参数 | `deviceId` → `LYNKCO_DEVICE_ID` |
+| 请求 URL 参数 | `deviceType` → `LYNKCO_DEVICE_TYPE` |
+| 请求 URL 参数 | `appVersion` → `LYNKCO_APP_VERSION` |
+| 响应 `data.centerTokenDto.refreshToken` | `LYNKCO_REFRESH_TOKEN` |
+
+填入 `.env`：
+
+```env
+LYNKCO_DEVICE_ID=登录接口 URL 里的 deviceId
+LYNKCO_DEVICE_TYPE=IOS 或 ANDROID
+LYNKCO_APP_VERSION=登录接口 URL 里的 appVersion
+LYNKCO_REFRESH_TOKEN=bearer...
+```
+
+可选昵称：
+
+```env
+LYNKCO_ACCOUNT_NAME=
+```
+
+不填时脚本会尽量从接口返回中读取。
+
+## 三、抓取签到接口（可选，用于确认原生签名）
+
+当前 App 4.3.3 的签到写接口为：
+
+```text
+POST /up/api/v1/user/sign/upgrade/secured
+Host: app-api-gw-toc.lynkco.com
+```
+
+（部分版本使用 `/up/api/v1/user/sign/upgrade`）。
+
+在抓包工具中搜索 `user/sign`，找到 `POST` 的签到请求，重点看请求头：
+
+```text
+X-Ca-Key: ...
+X-Ca-Nonce: ...
+X-Ca-Signature-Method: HmacSHA256
+X-Ca-Timestamp: ...
+X-Ca-Version: 1
+X-Ca-Signature-Headers: X-Ca-Key,X-Ca-Nonce,X-Ca-Signature-Method,X-Ca-Timestamp,X-Ca-Version,token
+X-Ca-Signature: ...
+token: bearer...
+Date: ...
+```
+
+其中 `X-Ca-Key` 就是 App 原生签名使用的 key（对应 `LYNKCO_NATIVE_CA_KEY`），它可能随 App 版本轮换，以当前抓包为准。
+
+## 四、`lynkco_private.py` 中的 5 个签名配置怎么来
+
+先复制模板：
+
+```powershell
+Copy-Item lynkco_private.example.py lynkco_private.py
+```
+
+模板结构：
+
+```python
+SECRETS = {
+    "LYNKCO_APP_CODE": "",
+    "LYNKCO_CA_KEY": "",
+    "LYNKCO_CA_SECRET": "",
+    "LYNKCO_NATIVE_CA_KEY": "",
+    "LYNKCO_NATIVE_CA_SECRET": "",
+}
+```
+
+这 5 项不是全部能从一次 HTTP 抓包中直接拿到，来源和验证方式如下。
+
+### 1. `LYNKCO_APP_CODE`、`LYNKCO_CA_KEY`、`LYNKCO_CA_SECRET`
+
+这组是 H5 / 旧版网关签名配置，用于刷新 token、读取账号状态、读取任务和积分等只读接口：
+
+- `LYNKCO_CA_KEY`：旧版请求头里的 `X-Ca-Key`（和原生 `X-Ca-Key` 不是同一个消费者，权限互补）。
+- `LYNKCO_APP_CODE`：旧版网关请求头 `Authorization: APPCODE ...` 中的值，或旧配置文件中带的 AppCode。
+- `LYNKCO_CA_SECRET`：HmacSHA256 签名密钥，**不会出现在普通请求头或响应里**，无法从 `X-Ca-Signature` 反推。
+
+获取方式（按推荐顺序）：
+
+1. 如果之前用过旧配置或旧发布包，从旧的 `lynkco_private.py` / CI Secrets 读取。
+2. 旧发布包（例如项目历史 Release 的 Windows 便携版）是用 PyInstaller 打包的，内置了 `lynkco_private` 模块：
+   - 解压发布包里的 `LynkcoDaily.exe`，找到末尾的 PyInstaller cookie（`MEI\014\013\012\013\016`）；
+   - 解析 CArchive 目录，取出 `PYZ.pyz`，解压后找到 `lynkco_private` 模块的代码对象；
+   - 读取 `SECRETS` 字典的常量即可得到这 3 个值（只读取常量，不需要执行 exe）。
+3. 确认 `LYNKCO_CA_KEY` 和 `LYNKCO_CA_SECRET` 是否匹配：用它们按规范计算一个只读接口的签名并请求，返回 200 即可；换错 key 会得到 `Invalid Signature`。
+
+### 2. `LYNKCO_NATIVE_CA_KEY`
+
+来自第三节签到抓包请求头里的 `X-Ca-Key`。App 不同版本可能轮换该 key，以当前抓包为准。
+
+### 3. `LYNKCO_NATIVE_CA_SECRET`
+
+同样**不会出现在请求头或响应里**，无法从 `X-Ca-Signature` 反推。来源：
+
+- App 原生库 `libkeyvault.so` 中固定槽位（XOR 混淆）静态存放，可由社区工具从官方 APK 中提取；
+- 或从已有的私有配置 / 他人分享的适配配置中获得。
+
+验证方式：用抓包中的请求头、`Date`、空 body 等按下面的规范拼接待签名串，用候选 secret 做 HMAC-SHA256 并 Base64，结果与抓包里的 `X-Ca-Signature` 完全一致即正确：
+
+```text
+POST
+application/json
+(空 Content-MD5)
+application/json; charset=UTF-8
+Date 头原值
+X-Ca-Key:{nativeKey}
+X-Ca-Nonce:{nonce}
+X-Ca-Signature-Method:HmacSHA256
+X-Ca-Timestamp:{timestamp}
+X-Ca-Version:1
+token:{accessToken}
+/up/api/v1/user/sign/upgrade/secured
+```
+
+各段以 `\n` 连接。只读接口使用另一套 H5 签名（旧 key），不要把两套 key/secret 混用。
+
+## 五、验证配置
+
+先检查账号状态：
+
+```powershell
+python .\lynkco_auto.py --status-only
+```
+
+再运行每日任务：
+
+```powershell
+python .\lynkco_auto.py
+```
+
+看到连续签到、补签卡、积分、能量体等摘要后，说明基础配置和签名可用。
+
+## 六、收尾
+
+抓包完成后：
+
+1. 关闭手机 Wi-Fi 代理。
+2. 关闭 Fiddler HTTPS 解密。
+3. 妥善保存 `.env` 和 `lynkco_private.py`，确认它们仍在 `.gitignore` 中。
+4. 不要公开抓包文件、截图、token、设备 ID 或签名配置。
