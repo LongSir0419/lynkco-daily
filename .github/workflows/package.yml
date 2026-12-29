@@ -1,0 +1,475 @@
+name: Package
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "是否直接发布 GitHub Release"
+        required: false
+        default: false
+        type: boolean
+      release_tag:
+        description: "发布版本号，例如 v1.0.0。留空时只构建不发布"
+        required: false
+        type: string
+      release_notes:
+        description: "版本更新内容，可用分号分隔多条；留空时根据提交记录自动生成"
+        required: false
+        type: string
+      prerelease:
+        description: "是否标记为预发布"
+        required: false
+        default: false
+        type: boolean
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Syntax check
+        run: python -m py_compile lynkco_paths.py lynkco_daily.py lynkco_auto.py lynkco_gui.py
+
+      - name: Secret guard
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -RInE 'bearer[a-zA-Z0-9-]{20,}|LYNKCO_CA_SECRET=.+|LYNKCO_(REFRESH_TOKEN|TOKEN)=bearer[a-zA-Z0-9-]{20,}' \
+            --exclude-dir=.git --exclude-dir=.github --exclude='.env.example' --exclude='README.md' .; then
+            echo "疑似敏感信息，请确认后再打包。" >&2
+            exit 1
+          fi
+
+  build-windows:
+    needs: check
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Write built-in signature config
+        shell: pwsh
+        env:
+          LYNKCO_APP_CODE: ${{ secrets.LYNKCO_APP_CODE }}
+          LYNKCO_CA_KEY: ${{ secrets.LYNKCO_CA_KEY }}
+          LYNKCO_CA_SECRET: ${{ secrets.LYNKCO_CA_SECRET }}
+        run: |
+          @'
+          from pathlib import Path
+          import os
+          from pprint import pformat
+
+          def clean(value):
+              value = (value or "").strip()
+              if len(value) >= 3 and value[0] in "bB" and value[1] in "'\"" and value[-1] == value[1]:
+                  value = value[2:-1].strip()
+              if len(value) >= 2 and value[0] in "'\"" and value[-1] == value[0]:
+                  value = value[1:-1].strip()
+              return value
+
+          values = {
+              "LYNKCO_APP_CODE": clean(os.getenv("LYNKCO_APP_CODE", "")),
+              "LYNKCO_CA_KEY": clean(os.getenv("LYNKCO_CA_KEY", "")),
+              "LYNKCO_CA_SECRET": clean(os.getenv("LYNKCO_CA_SECRET", "")),
+          }
+          Path("lynkco_private.py").write_text("SECRETS = " + pformat(values) + "\n", encoding="utf-8")
+          '@ | python -
+
+      - name: Build Windows exe
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed `
+            --name LynkcoDaily `
+            --collect-data customtkinter `
+            --hidden-import lynkco_private `
+            --hidden-import lynkco_auto `
+            --hidden-import lynkco_daily `
+            --hidden-import lynkco_paths `
+            --add-data ".env.example;." `
+            lynkco_gui.py
+          $Version = "${{ github.ref_name }}"
+          if ("${{ github.ref_type }}" -ne "tag") {
+            $Version = "${{ inputs.release_tag }}"
+          }
+          if ([string]::IsNullOrWhiteSpace($Version)) {
+            $Version = "dev-${{ github.run_number }}"
+          }
+          $FileVersion = $Version.TrimStart("v")
+          $SafeVersion = $FileVersion -replace '[^A-Za-z0-9._-]', '-'
+          $PortableDir = "package\LynkcoDaily"
+          Copy-Item dist\LynkcoDaily.exe "$PortableDir\LynkcoDaily.exe"
+          Copy-Item README.md "$PortableDir\README.md"
+          Copy-Item DISCLAIMER.md "$PortableDir\DISCLAIMER.md"
+          Copy-Item LICENSE "$PortableDir\LICENSE"
+          Compress-Archive -Path "$PortableDir\*" -DestinationPath "dist\LynkcoDaily-$SafeVersion-windows-x64.zip" -Force
+
+          $AppVersion = $FileVersion
+          @"
+          [Setup]
+          AppId={{8F3A67D4-05E4-4CE5-8E52-973A2D41C3B4}
+          AppName=LynkcoDaily
+          AppVersion=$AppVersion
+          AppPublisher=LongSir0419
+          AppPublisherURL=https://github.com/LongSir0419
+          DefaultDirName={autopf}\LynkcoDaily
+          DefaultGroupName=LynkcoDaily
+          DisableProgramGroupPage=yes
+          OutputDir=dist
+          OutputBaseFilename=LynkcoDaily-$SafeVersion-windows-x64-setup
+          UninstallDisplayIcon={app}\LynkcoDaily.exe
+          Compression=lzma2
+          SolidCompression=yes
+          WizardStyle=modern
+
+          [Files]
+          Source: "dist\LynkcoDaily.exe"; DestDir: "{app}"; Flags: ignoreversion
+          Source: "README.md"; DestDir: "{app}"; Flags: ignoreversion
+          Source: "DISCLAIMER.md"; DestDir: "{app}"; Flags: ignoreversion
+          Source: "LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+          [Icons]
+          Name: "{group}\LynkcoDaily"; Filename: "{app}\LynkcoDaily.exe"
+          Name: "{autodesktop}\LynkcoDaily"; Filename: "{app}\LynkcoDaily.exe"; Tasks: desktopicon
+
+          [Tasks]
+          Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加选项："; Flags: unchecked
+
+          [Run]
+          Filename: "{app}\LynkcoDaily.exe"; Description: "运行 LynkcoDaily"; Flags: nowait postinstall skipifsilent
+          "@ | Set-Content -Path installer.iss -Encoding UTF8
+
+          $Iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (Test-Path $Iscc) {
+            & $Iscc installer.iss
+          } else {
+            iscc installer.iss
+          }
+
+      - name: Upload Windows setup artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: LynkcoDaily-windows-x64-setup
+          path: dist/LynkcoDaily-*-windows-x64-setup.exe
+          if-no-files-found: error
+
+      - name: Upload Windows portable artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: LynkcoDaily-windows-x64-zip
+          path: dist/LynkcoDaily-*-windows-x64.zip
+          if-no-files-found: error
+
+  build-macos:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Write built-in signature config
+        shell: bash
+        env:
+          LYNKCO_APP_CODE: ${{ secrets.LYNKCO_APP_CODE }}
+          LYNKCO_CA_KEY: ${{ secrets.LYNKCO_CA_KEY }}
+          LYNKCO_CA_SECRET: ${{ secrets.LYNKCO_CA_SECRET }}
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          from pprint import pformat
+
+          def clean(value):
+              value = (value or "").strip()
+              if len(value) >= 3 and value[0] in "bB" and value[1] in "'\"" and value[-1] == value[1]:
+                  value = value[2:-1].strip()
+              if len(value) >= 2 and value[0] in "'\"" and value[-1] == value[0]:
+                  value = value[1:-1].strip()
+              return value
+
+          values = {
+              "LYNKCO_APP_CODE": clean(os.getenv("LYNKCO_APP_CODE", "")),
+              "LYNKCO_CA_KEY": clean(os.getenv("LYNKCO_CA_KEY", "")),
+              "LYNKCO_CA_SECRET": clean(os.getenv("LYNKCO_CA_SECRET", "")),
+          }
+          Path("lynkco_private.py").write_text("SECRETS = " + pformat(values) + "\n", encoding="utf-8")
+          PY
+
+      - name: Build macOS app and dmg
+        shell: bash
+        run: |
+          set -euo pipefail
+          pyinstaller --noconfirm --clean --windowed \
+            --name LynkcoDaily \
+            --collect-data customtkinter \
+            --hidden-import lynkco_private \
+            --hidden-import lynkco_auto \
+            --hidden-import lynkco_daily \
+            --hidden-import lynkco_paths \
+            --add-data ".env.example:." \
+            lynkco_gui.py
+          mkdir -p dmg-root
+          cp -R dist/LynkcoDaily.app dmg-root/
+          cp README.md DISCLAIMER.md LICENSE dmg-root/
+          ln -s /Applications dmg-root/Applications
+          version="${GITHUB_REF_NAME}"
+          if [[ "${GITHUB_REF_TYPE}" != "tag" ]]; then
+            version="${{ inputs.release_tag }}"
+          fi
+          if [[ -z "${version}" ]]; then
+            version="dev-${GITHUB_RUN_NUMBER}"
+          fi
+          file_version="${version#v}"
+          safe_version="$(echo "${file_version}" | sed 's/[^A-Za-z0-9._-]/-/g')"
+          os_arch="${{ matrix.arch }}"
+          hdiutil create -volname "LynkcoDaily" -srcfolder dmg-root -ov -format UDZO "dist/LynkcoDaily-${safe_version}-macos-${os_arch}.dmg"
+          (cd dist && ditto -c -k --sequesterRsrc --keepParent LynkcoDaily.app "LynkcoDaily-${safe_version}-macos-${os_arch}.zip")
+
+      - name: Upload macOS dmg artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: LynkcoDaily-macos-${{ matrix.arch }}-dmg
+          path: dist/LynkcoDaily-*-macos-*.dmg
+          if-no-files-found: error
+
+      - name: Upload macOS app zip artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: LynkcoDaily-macos-${{ matrix.arch }}-zip
+          path: dist/LynkcoDaily-*-macos-*.zip
+          if-no-files-found: error
+
+  checksums:
+    needs:
+      - build-windows
+      - build-macos
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: "*"
+          merge-multiple: true
+
+      - name: Generate checksums
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          cd release-assets
+          version="${GITHUB_REF_NAME}"
+          if [[ "${GITHUB_REF_TYPE}" != "tag" ]]; then
+            version="${RELEASE_TAG}"
+          fi
+          if [[ -z "${version}" ]]; then
+            version="dev-${GITHUB_RUN_NUMBER}"
+          fi
+          mapfile -t files < <(find . -maxdepth 1 -type f \( -name 'LynkcoDaily-*.exe' -o -name 'LynkcoDaily-*.dmg' -o -name 'LynkcoDaily-*.zip' \) -printf '%f\n' | sort)
+          if [[ ${#files[@]} -lt 6 ]]; then
+            echo "产物不完整，当前文件：" >&2
+            find . -maxdepth 1 -type f -printf '%f\n' | sort >&2
+            exit 1
+          fi
+          printf '%s\0' "${files[@]}" | xargs -0 sha256sum > SHA256SUMS.txt
+          printf '%s\0' "${files[@]}" | xargs -0 md5sum > MD5SUMS.txt
+          python - <<'PY'
+          from datetime import datetime, timezone
+          from pathlib import Path
+          import json
+          import os
+
+          version = os.environ.get("GITHUB_REF_NAME", "")
+          if os.environ.get("GITHUB_REF_TYPE") != "tag":
+              version = os.environ.get("RELEASE_TAG", "")
+          if not version:
+              version = f"dev-{os.environ['GITHUB_RUN_NUMBER']}"
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          base = f"https://github.com/{repo}/releases/download/{version}"
+          files = sorted(
+              path.name
+              for path in Path(".").iterdir()
+              if path.is_file() and path.name.startswith("LynkcoDaily-") and path.suffix in {".exe", ".dmg", ".zip"}
+          )
+          payload = {
+              "version": version,
+              "pub_date": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+              "files": [{"name": name, "url": f"{base}/{name}"} for name in files],
+          }
+          Path("latest.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          cat SHA256SUMS.txt
+          cat MD5SUMS.txt
+
+      - name: Upload SHA256 checksum artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: SHA256SUMS
+          path: release-assets/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Upload MD5 checksum artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: MD5SUMS
+          path: release-assets/MD5SUMS.txt
+          if-no-files-found: error
+
+      - name: Upload latest metadata artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: latest-json
+          path: release-assets/latest.json
+          if-no-files-found: error
+
+  release:
+    needs:
+      - build-windows
+      - build-macos
+      - checksums
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release && inputs.release_tag != '')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout release source
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          pattern: "*"
+          merge-multiple: true
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_NOTES_INPUT: ${{ inputs.release_notes }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          if [[ "${GITHUB_REF_TYPE}" != "tag" ]]; then
+            tag="${{ inputs.release_tag }}"
+          fi
+          if [[ -z "${tag}" ]]; then
+            echo "release_tag 不能为空" >&2
+            exit 1
+          fi
+          version="${tag#v}"
+          cat > release-notes.md <<EOF
+          ## 下载
+
+          - Windows 安装版：LynkcoDaily-${version}-windows-x64-setup.exe
+          - Windows 便携版：LynkcoDaily-${version}-windows-x64.zip
+          - macOS Apple Silicon：LynkcoDaily-${version}-macos-arm64.dmg
+          - macOS Apple Silicon 便携版：LynkcoDaily-${version}-macos-arm64.zip
+          - macOS Intel：LynkcoDaily-${version}-macos-x64.dmg
+          - macOS Intel 便携版：LynkcoDaily-${version}-macos-x64.zip
+
+          ## 本版本更新
+          EOF
+
+          if [[ -n "${RELEASE_NOTES_INPUT//[[:space:]]/}" ]]; then
+            while IFS= read -r item; do
+              item="$(printf '%s' "${item}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+              [[ -z "${item}" ]] && continue
+              if [[ "${item}" == -* ]]; then
+                printf '%s\n' "${item}" >> release-notes.md
+              else
+                printf -- '- %s\n' "${item}" >> release-notes.md
+              fi
+            done < <(printf '%s\n' "${RELEASE_NOTES_INPUT}" | tr ';' '\n')
+          else
+            previous_tag="$(git describe --tags --abbrev=0 "${GITHUB_SHA}^" 2>/dev/null || true)"
+            if [[ -n "${previous_tag}" ]]; then
+              git log --no-merges --pretty=format:'- %s (`%h`)' "${previous_tag}..${GITHUB_SHA}" >> release-notes.md
+            else
+              git log --no-merges -n 10 --pretty=format:'- %s (`%h`)' "${GITHUB_SHA}" >> release-notes.md
+            fi
+          fi
+
+          cat >> release-notes.md <<'EOF'
+
+          ## 校验
+
+          - `SHA256SUMS.txt`
+          - `MD5SUMS.txt`
+
+          ## 说明
+
+          本项目仅供学习交流使用，请勿用于商业用途。
+          EOF
+
+          mapfile -t assets < <(
+            find release-assets -maxdepth 1 -type f \( \
+              -name 'LynkcoDaily-*.exe' -o \
+              -name 'LynkcoDaily-*.dmg' -o \
+              -name 'LynkcoDaily-*.zip' -o \
+              -name 'SHA256SUMS.txt' -o \
+              -name 'MD5SUMS.txt' -o \
+              -name 'latest.json' \
+            \) | sort
+          )
+
+          prerelease_args=()
+          if [[ "${{ inputs.prerelease }}" == "true" ]]; then
+            prerelease_args=(--prerelease)
+          fi
+          if [[ ${#assets[@]} -lt 9 ]]; then
+            echo "发布产物不完整：" >&2
+            printf '%s\n' "${assets[@]}" >&2
+            exit 1
+          fi
+
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "${assets[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "$tag" --notes-file release-notes.md "${prerelease_args[@]}"
+          else
+            gh release create "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$tag" --notes-file release-notes.md "${prerelease_args[@]}"
+          fi
