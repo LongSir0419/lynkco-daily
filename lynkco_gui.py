@@ -343,8 +343,11 @@ class LynkcoGui:
             button.pack(fill="x", pady=3)
             self.nav_buttons[key] = button
 
+        sidebar_save = self.primary_button(sidebar, "保存配置", self.save_config)
+        sidebar_save.grid(row=3, column=0, sticky="ew", padx=14, pady=(0, 10))
+
         footer = ctk.CTkFrame(sidebar, fg_color="#111C33", corner_radius=12)
-        footer.grid(row=3, column=0, sticky="ew", padx=14, pady=16)
+        footer.grid(row=4, column=0, sticky="ew", padx=14, pady=16)
         ctk.CTkLabel(footer, text="LongSir0419", text_color="#E2E8F0", font=app_font(12, "bold")).pack(anchor="w", padx=14, pady=(12, 0))
         ctk.CTkLabel(footer, text="MIT License · 仅供学习交流", text_color=SIDEBAR_MUTED, font=app_font(10)).pack(anchor="w", padx=14, pady=(2, 12))
 
@@ -552,6 +555,7 @@ class LynkcoGui:
         header = ctk.CTkFrame(page, fg_color="transparent")
         header.pack(fill="x", pady=(0, 12))
         ctk.CTkLabel(header, text="账号与设备", text_color=TEXT, font=app_font(15, "bold")).pack(side="left")
+        self.primary_button(header, "保存配置", self.save_config).pack(side="right", padx=(8, 0))
         self.secret_button = self.secondary_button(header, "显示密钥", self.toggle_secret)
         self.secret_button.pack(side="right")
         self.add_field_card(page, "账号与设备", BASIC_FIELDS)
