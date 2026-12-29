@@ -23,6 +23,24 @@
 | [Windows 定时任务部署](docs/deployment/windows.md) | Windows 计划任务 / 桌面面板部署：Python 路径、随机分钟、开机执行、验证与运行条件 |
 | [GitHub Actions 定时任务部署](docs/deployment/github-actions.md) | `.github/workflows/daily.yml` 的触发方式、执行流程、环境变量、Secrets 配置、通知启用和排查说明 |
 
+## 目录结构
+
+```text
+lynkco-daily/
+├── lynkco_auto.py              # 自动化入口（通知、日志、随机延迟）
+├── lynkco_daily.py             # 签到、分享、账号状态核心逻辑
+├── lynkco_gui.py               # Windows 桌面配置面板
+├── docs/
+│   ├── capture-config.md       # iOS / Android Stream 抓包与签名配置说明
+│   ├── commands.md             # 常用命令速查
+│   └── deployment/
+│       ├── windows.md          # Windows 定时任务部署
+│       └── github-actions.md   # GitHub Actions 定时任务部署
+└── .github/workflows/
+    ├── daily.yml               # 每日定时任务 workflow
+    └── package.yml             # Windows 安装包构建 workflow
+```
+
 ## 功能
 
 - 自动刷新 `access token`
@@ -69,9 +87,10 @@ cd lynkco-daily
 
 ### 2. 准备 Python
 
-需要 Python 3.8 或更高版本，推荐使用独立的 conda 环境：
+推荐使用 Python 3.11（与 GitHub Actions 运行环境一致），可以用 conda 创建独立环境：
 
 ```bash
+conda create -n lynkco-daily python=3.11 -y
 conda activate lynkco-daily
 python --version
 ```
@@ -83,6 +102,8 @@ pip install -r requirements.txt
 ```
 
 日常签到和分享脚本只使用 Python 标准库。桌面配置面板使用 `customtkinter` 和 `Pillow`。
+
+如果只打算使用 GitHub Actions 部署，可以跳过本地 `.env` / `lynkco_private.py` 配置，直接查看 [GitHub Actions 定时任务部署](docs/deployment/github-actions.md)。
 
 ### 3. 准备配置文件
 
@@ -213,7 +234,8 @@ python lynkco_auto.py -- --latest-article --skip-share
 | `LYNKCO_SHARE_DELAY_RANDOM_SECONDS` | 否 | 分享前额外随机等待秒数；填 `120` 时实际等待 `60~179` 秒，`0` 关闭 |
 | `LYNKCO_SCHEDULE_TIME` | 否 | 图形界面安装定时任务时使用，默认 `10:00` |
 | `LYNKCO_RANDOM_DELAY_MINUTES` | 否 | 定时任务随机延迟分钟数；`60` 表示整点触发后在 0~59 分钟内随机执行，`0` 关闭 |
-| `LYNKCO_AUTO_TIMEOUT` | 否 | 单次任务超时秒数，默认 `180`；开启随机分享延迟时建议调到 `360` |
+| `LYNKCO_AUTO_TIMEOUT` | 否 | 单次任务超时秒数，代码默认 `180`；开启随机分享延迟时建议设为 `360`（示例配置为 `360`） |
+| `LYNKCO_HTTP_TIMEOUT` / `LYNKCO_HTTP_RETRIES` | 否 | 接口超时秒数 / 重试次数，默认 `15` / `3` |
 | `PYTHON_EXE` | 否 | 图形界面创建计划任务时使用的 Python 路径，建议填 conda 环境的完整路径 |
 
 签名配置（建议放在 `lynkco_private.py`）：
