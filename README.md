@@ -48,6 +48,7 @@ lynkco-daily/
 - 自动获取社区文章并执行分享任务
 - 读取连续签到天数、补签卡、积分、能量体
 - 支持 PushPlus、Server 酱、Bark、通用 Webhook
+- 支持 SMTP 邮件通知（默认适配 126 邮箱）
 - 支持桌面配置面板，配置、运行、定时开关都可以本地填写
 - 支持 Windows 计划任务、随机分钟触发、开机登录后执行
 - 支持签到后分享前随机等待
@@ -293,6 +294,20 @@ LYNKCO_BARK_URL=
 # 自建 Webhook：接收 POST JSON，字段为 title/content/status
 LYNKCO_NOTIFY_WEBHOOK=
 ```
+
+邮件通知（以 126 邮箱为例，密码填 126 邮箱设置里生成的 **SMTP 授权码**，不是登录密码）：
+
+```env
+LYNKCO_EMAIL_HOST=smtp.126.com
+LYNKCO_EMAIL_PORT=465
+LYNKCO_EMAIL_SSL=1
+LYNKCO_EMAIL_USERNAME=你的账号@126.com
+LYNKCO_EMAIL_PASSWORD=SMTP授权码
+LYNKCO_EMAIL_FROM=
+LYNKCO_EMAIL_TO=收件人邮箱
+```
+
+`LYNKCO_EMAIL_FROM` 留空时使用发件账号；`LYNKCO_EMAIL_TO` 多个收件人用英文逗号分隔，留空则发给自己。
 
 推送内容示例：
 

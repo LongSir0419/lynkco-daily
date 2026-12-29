@@ -17,10 +17,13 @@ import json
 import os
 import random
 import re
+import smtplib
+import ssl
 import subprocess
 import sys
 import time
 import traceback
+from email.message import EmailMessage
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
@@ -314,6 +317,37 @@ def send_notifications(title: str, content: str, status: str) -> list[str]:
             sent.append("webhook")
         except (HTTPError, URLError, TimeoutError, OSError) as exc:
             errors.append(f"webhook: {exc}")
+
+    email_host = os.getenv("LYNKCO_EMAIL_HOST", "smtp.126.com").strip() or "smtp.126.com"
+    email_username = os.getenv("LYNKCO_EMAIL_USERNAME", "").strip()
+    email_password = os.getenv("LYNKCO_EMAIL_PASSWORD", "").strip()
+    email_to_raw = os.getenv("LYNKCO_EMAIL_TO", "").strip()
+    if email_username and email_password and (email_to_raw or email_username):
+        try:
+            recipients = [item.strip() for item in email_to_raw.split(",") if item.strip()] or [email_username]
+            sender = os.getenv("LYNKCO_EMAIL_FROM", "").strip() or email_username
+            try:
+                email_port = int(os.getenv("LYNKCO_EMAIL_PORT", "465") or "465")
+            except ValueError:
+                email_port = 465
+            use_ssl = env_bool("LYNKCO_EMAIL_SSL", True)
+            message = EmailMessage()
+            message["Subject"] = title
+            message["From"] = sender
+            message["To"] = ", ".join(recipients)
+            message.set_content(content)
+            if use_ssl:
+                with smtplib.SMTP_SSL(email_host, email_port, timeout=20, context=ssl.create_default_context()) as server:
+                    server.login(email_username, email_password)
+                    server.send_message(message)
+            else:
+                with smtplib.SMTP(email_host, email_port, timeout=20) as server:
+                    server.starttls(context=ssl.create_default_context())
+                    server.login(email_username, email_password)
+                    server.send_message(message)
+            sent.append("email")
+        except (smtplib.SMTPException, OSError, ValueError) as exc:
+            errors.append(f"email: {exc}")
 
     for error in errors:
         print(f"[notify] {error}", file=sys.stderr)

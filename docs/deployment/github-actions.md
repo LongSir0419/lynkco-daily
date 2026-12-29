@@ -94,11 +94,20 @@ python lynkco_auto.py --scheduled
    - `LYNKCO_SERVERCHAN_SENDKEY`
    - `LYNKCO_BARK_URL`
    - `LYNKCO_NOTIFY_WEBHOOK`
+   - 邮件（126 邮箱）：`LYNKCO_EMAIL_USERNAME`（完整 126 邮箱地址）、`LYNKCO_EMAIL_PASSWORD`（SMTP 授权码，不是登录密码）、`LYNKCO_EMAIL_TO`（收件人，多个用英文逗号分隔）
 2. 在 `.github/workflows/daily.yml` 的 `Run daily task` 步骤 `env` 中映射对应变量，例如：
 
 ```yaml
 LYNKCO_PUSHPLUS_TOKEN: ${{ secrets.LYNKCO_PUSHPLUS_TOKEN }}
 LYNKCO_NOTIFY: "1"
+```
+
+邮件渠道映射示例：
+
+```yaml
+LYNKCO_EMAIL_USERNAME: ${{ secrets.LYNKCO_EMAIL_USERNAME }}
+LYNKCO_EMAIL_PASSWORD: ${{ secrets.LYNKCO_EMAIL_PASSWORD }}
+LYNKCO_EMAIL_TO: ${{ secrets.LYNKCO_EMAIL_TO }}
 ```
 
 至少配置一个渠道，否则日志会提示通知发送失败，但签到流程本身不受影响。

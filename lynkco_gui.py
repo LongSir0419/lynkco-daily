@@ -163,6 +163,16 @@ NOTIFY_CHANNELS = [
     ),
 ]
 
+EMAIL_FIELDS = [
+    ("LYNKCO_EMAIL_HOST", "SMTP 服务器", False, "126 邮箱默认 smtp.126.com。"),
+    ("LYNKCO_EMAIL_PORT", "SMTP 端口", False, "SSL 默认 465；STARTTLS 常用 587。"),
+    ("LYNKCO_EMAIL_SSL", "SSL 加密", False, "填 1 使用 SSL（465）；填 0 使用 STARTTLS。"),
+    ("LYNKCO_EMAIL_USERNAME", "邮箱账号", False, "完整邮箱地址，例如 xxx@126.com。"),
+    ("LYNKCO_EMAIL_PASSWORD", "SMTP 授权码", True, "126 邮箱开启 POP3/SMTP 后生成的授权码，不是登录密码。"),
+    ("LYNKCO_EMAIL_FROM", "发件人地址", False, "可选，留空使用邮箱账号。"),
+    ("LYNKCO_EMAIL_TO", "收件人邮箱", False, "多个收件人用英文逗号分隔；留空则发给自己。"),
+]
+
 ADVANCED_FIELDS = [
     ("LYNKCO_HITOKOTO_URL", "一言接口", False, "默认使用 https://v1.hitokoto.cn/?encode=json&charset=utf-8。"),
     ("LYNKCO_HITOKOTO_TIMEOUT", "一言超时", False, "单位秒，默认 2。接口超时会自动忽略，不影响签到。"),
@@ -179,6 +189,7 @@ MANAGED_KEYS = (
     | {key for key, *_ in NOTIFY_SWITCHES}
     | {key for key, *_ in NOTIFY_GENERAL_FIELDS}
     | {key for _, key, *_ in NOTIFY_CHANNELS}
+    | {key for key, *_ in EMAIL_FIELDS}
     | {key for key, *_ in ADVANCED_FIELDS}
     | {
         "LYNKCO_LATEST_ARTICLE",
@@ -195,6 +206,7 @@ SECRET_KEYS = {
     "LYNKCO_SERVERCHAN_SENDKEY",
     "LYNKCO_BARK_URL",
     "LYNKCO_NOTIFY_WEBHOOK",
+    "LYNKCO_EMAIL_PASSWORD",
 }
 
 
@@ -565,6 +577,7 @@ class LynkcoGui:
         self.add_field_card(page, "通知标题", NOTIFY_GENERAL_FIELDS)
         for title, key, label, secret, hint, url in NOTIFY_CHANNELS:
             self.add_channel_card(page, title, key, label, secret, hint, url)
+        self.add_email_card(page)
 
     def add_automation_page(self, parent: tk.Widget) -> None:
         page = self.scroll_page(parent)
@@ -671,6 +684,11 @@ class LynkcoGui:
         if url:
             self.ghost_button(footer, f"打开 {title}", lambda target=url: self.open_url(target)).pack(side="left")
         ctk.CTkLabel(footer, text="配置后可在“概览”页点击“测试通知”。", text_color=MUTED, font=app_font(11)).pack(side="left", padx=(10, 0))
+
+    def add_email_card(self, parent: tk.Widget) -> None:
+        frame = self.card(parent, "邮件通知（SMTP）", "默认适配 126 邮箱：smtp.126.com:465 SSL，密码填 SMTP 授权码。")
+        for key, label, secret, hint in EMAIL_FIELDS:
+            self.add_entry_row(frame, key, label, secret, hint)
 
     def add_switch_card(self, parent: tk.Widget) -> None:
         frame = self.card(parent, "自动化开关", "修改执行时间或随机分钟开关后，重新开启“每日定时执行”即可生效。")
@@ -887,6 +905,9 @@ class LynkcoGui:
         values.setdefault("LYNKCO_HITOKOTO_URL", "https://v1.hitokoto.cn/?encode=json&charset=utf-8")
         values.setdefault("LYNKCO_HITOKOTO_TIMEOUT", "2")
         values.setdefault("LYNKCO_SHARE_DELAY_SECONDS", "60")
+        values.setdefault("LYNKCO_EMAIL_HOST", "smtp.126.com")
+        values.setdefault("LYNKCO_EMAIL_PORT", "465")
+        values.setdefault("LYNKCO_EMAIL_SSL", "1")
         values.setdefault("LYNKCO_HTTP_TIMEOUT", "15")
         values.setdefault("LYNKCO_HTTP_RETRIES", "3")
         values.setdefault("LYNKCO_AUTO_TIMEOUT", "180")
@@ -920,6 +941,9 @@ class LynkcoGui:
             lines.append(f"{key}={values.get(key, '')}")
         lines.extend(["", "# 通知渠道。任选一个即可。"])
         for _, key, *_ in NOTIFY_CHANNELS:
+            lines.append(f"{key}={values.get(key, '')}")
+        lines.extend(["", "# 邮件通知（126 邮箱默认 smtp.126.com:465）"])
+        for key, *_ in EMAIL_FIELDS:
             lines.append(f"{key}={values.get(key, '')}")
         lines.extend(["", "# 高级配置"])
         for key, *_ in ADVANCED_FIELDS:
