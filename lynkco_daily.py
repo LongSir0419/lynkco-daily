@@ -841,10 +841,21 @@ class LynkClient:
         return self.request("GET", f"/app/explore/home-page/article/content/{article_id}")
 
     def latest_article(self, detail_limit: int = 0) -> dict[str, Any]:
-        feed = self.square_index()
-        candidates = extract_article_candidates(feed)
+        candidates: list[dict[str, Any]] = []
+        last_error = ""
+        for attempt in range(3):
+            try:
+                feed = self.square_index()
+                candidates = extract_article_candidates(feed)
+                if candidates:
+                    break
+                last_error = f"empty feed (code={feed.get('code')}, message={feed.get('message')})"
+            except RuntimeError as exc:
+                last_error = str(exc)
+            if attempt < 2:
+                time.sleep(1 + attempt)
         if not candidates:
-            raise RuntimeError("no article candidates found in square feed")
+            raise RuntimeError(f"no article candidates found in square feed: {last_error}"[:500])
 
         best: dict[str, Any] | None = None
         limit = max(0, min(detail_limit, len(candidates)))
@@ -1101,14 +1112,19 @@ def main() -> int:
             save_token_file(token_file, token=token, refresh_token=refresh_token, extra=account_profile)
 
     if args.latest_article_only or (args.latest_article and not business_no and not share_url):
-        latest_article = client.latest_article(args.latest_article_limit)
-        print_json("latest_article", latest_article)
-        if args.latest_article_only:
-            return 0
-        business_no = latest_article["articleId"]
-        first = "文章"
-        second = ""
-        share_url = latest_article["shareUrl"]
+        try:
+            latest_article = client.latest_article(args.latest_article_limit)
+            print_json("latest_article", latest_article)
+            if args.latest_article_only:
+                return 0
+            business_no = latest_article["articleId"]
+            first = "文章"
+            second = ""
+            share_url = latest_article["shareUrl"]
+        except RuntimeError as exc:
+            print_error("latest_article_error", exc)
+            if args.latest_article_only:
+                return 1
 
     if args.get_share_code_only:
         if not share_url:
