@@ -40,7 +40,7 @@ C:\Path\To\conda\envs\lynkco-daily\python.exe
 进入「自动化」页：
 
 - **每日定时执行**：开启后按选定时间创建 Windows 计划任务，默认每天 `10:00`
-- **随机分钟执行**：开启后按整点触发，实际执行时间在 0~59 分钟内随机；关闭后按指定分钟执行
+- **随机分钟执行**：开启后按整点触发，实际执行时间在 0~10 分钟内随机（含秒级随机）；关闭后按指定分钟执行
 - **开机登录后执行一次**：登录 Windows 后自动执行一次，用于补偿关机/断电错过的每日任务
 
 开启随机分钟时，计划任务触发时间会写成 `HH:00`，脚本参数追加 `--scheduled`，由脚本按 `.env` 中的 `LYNKCO_RANDOM_DELAY_MINUTES` 随机等待。
@@ -101,7 +101,7 @@ schtasks /Query /TN "LynkcoDaily" /V /FO LIST
 schtasks /Run /TN "LynkcoDaily"
 ```
 
-注意：因为带 `--scheduled`，触发后会随机等待 0~59 分钟才真正执行，期间「模式」显示正在运行是正常的；执行完成后看日志：
+注意：因为带 `--scheduled`，触发后会随机等待 0~10 分钟才真正执行，期间「模式」显示正在运行是正常的；执行完成后看日志：
 
 ```powershell
 Get-Content .\logs\$(Get-Date -Format yyyy-MM-dd).log -Tail 80

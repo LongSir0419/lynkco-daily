@@ -359,9 +359,9 @@ def should_try_notify(args: argparse.Namespace) -> bool:
 
 
 def random_delay_seconds(minutes: int) -> int:
-    if minutes <= 1:
+    if minutes <= 0:
         return 0
-    return random.randint(0, minutes - 1) * 60
+    return random.randrange(0, minutes * 60)
 
 
 def write_log(text: str) -> Path:
@@ -479,7 +479,11 @@ def main() -> int:
             random_minutes = 0
         delay_seconds = random_delay_seconds(random_minutes)
         if delay_seconds > 0:
-            print(f"定时任务随机延迟 {delay_seconds // 60} 分钟后执行...", flush=True)
+            minutes_part, seconds_part = divmod(delay_seconds, 60)
+            if minutes_part:
+                print(f"定时任务随机延迟 {minutes_part} 分 {seconds_part:02d} 秒后执行...", flush=True)
+            else:
+                print(f"定时任务随机延迟 {seconds_part} 秒后执行...", flush=True)
             time.sleep(delay_seconds)
 
     if args.status_only:

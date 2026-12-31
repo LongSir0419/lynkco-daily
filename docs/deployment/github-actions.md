@@ -40,7 +40,7 @@ jobs:
 
 - `permissions: contents: read`：只读取仓库代码，不授予写权限。
 - `concurrency`：同一时间只保留一个 `lynkco-daily` 任务，避免重复执行。
-- `timeout-minutes: 90`：覆盖随机等待（最长约 59 分钟）+ 分享随机等待（最长约 3 分钟）+ 接口耗时。
+- `timeout-minutes: 90`：覆盖随机等待（最长约 10 分钟）+ 分享随机等待（最长约 3 分钟）+ 接口耗时。
 - 步骤：
   1. `Checkout`：拉取仓库代码
   2. `Set up Python`：安装 Python 3.11
@@ -58,7 +58,7 @@ python lynkco_auto.py --scheduled
 
 | 变量 | 值 | 作用 |
 | --- | --- | --- |
-| `LYNKCO_RANDOM_DELAY_MINUTES` | `60` | 启动后在 0~59 分钟内随机等待再执行 |
+| `LYNKCO_RANDOM_DELAY_MINUTES` | `10` | 启动后在 0~10 分钟内随机等待（含秒级随机）再执行 |
 | `LYNKCO_SHARE_DELAY_SECONDS` | `60` | 签到后分享前的基准等待秒数 |
 | `LYNKCO_SHARE_DELAY_RANDOM_SECONDS` | `120` | 额外随机等待 0~119 秒（合计 60~179 秒） |
 | `LYNKCO_AUTO_TIMEOUT` | `360` | 单次任务超时秒数 |
