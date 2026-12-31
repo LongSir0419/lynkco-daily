@@ -246,7 +246,7 @@ python lynkco_auto.py -- --latest-article --skip-share
 | `LYNKCO_LATEST_ARTICLE` | 否 | 默认 `1`，自动选文章 |
 | `LYNKCO_LATEST_ARTICLE_LIMIT` | 否 | 默认 `0`，速度最快；填 `1/3/5` 会额外校验发布时间 |
 | `LYNKCO_SHARE_DELAY_SECONDS` | 否 | 签到完成后等待再分享的基准秒数，默认 `60` |
-| `LYNKCO_SHARE_DELAY_RANDOM_SECONDS` | 否 | 分享前额外随机等待秒数；填 `120` 时实际等待 `60~179` 秒，`0` 关闭 |
+| `LYNKCO_SHARE_DELAY_RANDOM_SECONDS` | 否 | 分享前额外随机等待秒数；填 `60` 时实际等待 `60~120` 秒，`0` 关闭 |
 | `LYNKCO_SCHEDULE_TIME` | 否 | 图形界面安装定时任务时使用，默认 `10:00` |
 | `LYNKCO_RANDOM_DELAY_MINUTES` | 否 | 定时任务随机延迟上限（分钟）；`60` 表示触发后在 0~59 分 59 秒内随机（含秒级随机），`0` 关闭 |
 | `LYNKCO_AUTO_TIMEOUT` | 否 | 单次任务超时秒数，代码默认 `180`；开启随机分享延迟时建议设为 `360`（示例配置为 `360`） |

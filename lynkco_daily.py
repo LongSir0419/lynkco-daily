@@ -122,9 +122,9 @@ DEFAULT_SHARE_DELAY_RANDOM_SECONDS = max(0, read_int_env("LYNKCO_SHARE_DELAY_RAN
 def compute_share_delay(base_seconds: int, random_seconds: int) -> int:
     base = max(0, base_seconds)
     span = max(0, random_seconds)
-    if span <= 1:
+    if span <= 0:
         return base
-    return base + random.randrange(span)
+    return base + random.randint(0, span)
 
 
 def _uuid4_like() -> str:

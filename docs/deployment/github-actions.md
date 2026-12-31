@@ -60,7 +60,7 @@ python lynkco_auto.py --scheduled
 | --- | --- | --- |
 | `LYNKCO_RANDOM_DELAY_MINUTES` | `60` | 启动后在 0~59 分 59 秒内随机等待（含秒级随机）再执行 |
 | `LYNKCO_SHARE_DELAY_SECONDS` | `60` | 签到后分享前的基准等待秒数 |
-| `LYNKCO_SHARE_DELAY_RANDOM_SECONDS` | `120` | 额外随机等待 0~119 秒（合计 60~179 秒） |
+| `LYNKCO_SHARE_DELAY_RANDOM_SECONDS` | `60` | 额外随机等待 0~60 秒（合计 60~120 秒） |
 | `LYNKCO_AUTO_TIMEOUT` | `360` | 单次任务超时秒数 |
 | `LYNKCO_LATEST_ARTICLE` | `1` | 自动选择社区最新文章分享 |
 | `LYNKCO_LATEST_ARTICLE_LIMIT` | `0` | 直接使用信息流第一篇，速度最快 |

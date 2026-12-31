@@ -177,7 +177,7 @@ ADVANCED_FIELDS = [
     ("LYNKCO_HITOKOTO_URL", "一言接口", False, "默认使用 https://v1.hitokoto.cn/?encode=json&charset=utf-8。"),
     ("LYNKCO_HITOKOTO_TIMEOUT", "一言超时", False, "单位秒，默认 2。接口超时会自动忽略，不影响签到。"),
     ("LYNKCO_SHARE_DELAY_SECONDS", "分享延迟", False, "签到完成后等待再分享的基准秒数，默认 60。"),
-    ("LYNKCO_SHARE_DELAY_RANDOM_SECONDS", "分享随机延迟", False, "额外随机等待秒数，0 表示关闭；填 120 则实际等待 60~179 秒。"),
+    ("LYNKCO_SHARE_DELAY_RANDOM_SECONDS", "分享随机延迟", False, "额外随机等待秒数，0 表示关闭；填 60 则实际等待 60~120 秒。"),
     ("LYNKCO_HTTP_TIMEOUT", "接口超时", False, "单位秒，默认 15。网络慢可以适当调大。"),
     ("LYNKCO_HTTP_RETRIES", "失败重试", False, "默认 3。遇到临时网络断开会自动重试。"),
     ("LYNKCO_AUTO_TIMEOUT", "任务超时", False, "单位秒，默认 180；开启随机分享延迟时建议设为 360。"),

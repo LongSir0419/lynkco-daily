@@ -120,7 +120,7 @@ LYNKCO_NATIVE_CA_SECRET
 | `LYNKCO_SCHEDULE_TIME` | `10:00` | 本地计划任务触发时间 |
 | `LYNKCO_RANDOM_DELAY_MINUTES` | `60` | 触发后随机延迟 0–59 分 59 秒（含秒级随机）；`0` 关闭 |
 | `LYNKCO_SHARE_DELAY_SECONDS` | `60` | 签到后分享前的基准等待秒数 |
-| `LYNKCO_SHARE_DELAY_RANDOM_SECONDS` | `120` | 额外随机等待 0–119 秒（合计 60–179 秒）；`0` 关闭 |
+| `LYNKCO_SHARE_DELAY_RANDOM_SECONDS` | `60` | 额外随机等待 0–60 秒（合计 60–120 秒）；`0` 关闭 |
 | `LYNKCO_AUTO_TIMEOUT` | `360` | 单次任务超时秒数 |
 | `PYTHON_EXE` | `C:\Path\To\conda\envs\lynkco-daily\python.exe` | GUI 创建计划任务时使用的 Python 路径 |
 
