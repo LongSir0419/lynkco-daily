@@ -740,7 +740,8 @@ class LynkcoGui:
             self.minute_menu.configure(state="disabled")
 
         self.add_schedule_switch(frame, "每日定时执行", "Windows 使用计划任务；macOS 使用 launchd。", self.daily_enabled, self.toggle_daily)
-        self.add_schedule_switch(frame, "随机分钟执行", "开启后按整点触发，实际执行时间在 0–59 分钟内随机（含秒级随机）；关闭后按上面指定时间执行。", self.random_minutes_enabled, self.toggle_random_minutes)
+        self.add_schedule_switch(frame, "随机分钟执行", "开启后按整点触发，实际执行时间在 0–N 分钟内随机（含秒级随机，N 可在下方设置）；关闭后按上面指定时间执行。", self.random_minutes_enabled, self.toggle_random_minutes)
+        self.add_entry_row(frame, "LYNKCO_RANDOM_DELAY_MINUTES", "随机上限(分)", False, "0 关闭；填 10 表示触发后在 0–10 分钟内随机（含秒级随机），默认 60。")
         self.add_schedule_switch(frame, "开机登录后执行一次", "登录系统后自动跑一次，用于补偿电脑关机错过的每日任务。", self.startup_enabled, self.toggle_startup)
 
     def add_schedule_switch(self, parent: tk.Widget, label: str, hint: str, variable: tk.BooleanVar, command) -> None:
@@ -886,7 +887,22 @@ class LynkcoGui:
         enabled = self.random_minutes_enabled.get()
         if self.minute_menu is not None:
             self.minute_menu.configure(state="disabled" if enabled else "normal")
-        self.values["LYNKCO_RANDOM_DELAY_MINUTES"] = "60" if enabled else "0"
+        entry = self.entries.get("LYNKCO_RANDOM_DELAY_MINUTES")
+        if enabled:
+            current = entry.get().strip() if entry is not None else ""
+            try:
+                minutes = max(1, int(current))
+            except (TypeError, ValueError):
+                minutes = 60
+            if entry is not None and str(minutes) != current:
+                entry.delete(0, "end")
+                entry.insert(0, str(minutes))
+            self.values["LYNKCO_RANDOM_DELAY_MINUTES"] = str(minutes)
+        else:
+            if entry is not None:
+                entry.delete(0, "end")
+                entry.insert(0, "0")
+            self.values["LYNKCO_RANDOM_DELAY_MINUTES"] = "0"
         self.save_config()
         if self.daily_enabled.get():
             self.toggle_daily()
@@ -901,7 +917,13 @@ class LynkcoGui:
         values.setdefault("LYNKCO_LATEST_ARTICLE", "1")
         values.setdefault("LYNKCO_LATEST_ARTICLE_LIMIT", "0")
         values["LYNKCO_SCHEDULE_TIME"] = self.selected_time()
-        values["LYNKCO_RANDOM_DELAY_MINUTES"] = "60" if self.random_minutes_enabled.get() else "0"
+        if self.random_minutes_enabled.get():
+            try:
+                values["LYNKCO_RANDOM_DELAY_MINUTES"] = str(max(1, int((values.get("LYNKCO_RANDOM_DELAY_MINUTES") or "60").strip())))
+            except (TypeError, ValueError):
+                values["LYNKCO_RANDOM_DELAY_MINUTES"] = "60"
+        else:
+            values["LYNKCO_RANDOM_DELAY_MINUTES"] = "0"
         values.setdefault("LYNKCO_HITOKOTO_URL", "https://v1.hitokoto.cn/?encode=json&charset=utf-8")
         values.setdefault("LYNKCO_HITOKOTO_TIMEOUT", "2")
         values.setdefault("LYNKCO_SHARE_DELAY_SECONDS", "60")

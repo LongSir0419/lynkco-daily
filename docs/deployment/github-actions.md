@@ -40,7 +40,7 @@ jobs:
 
 - `permissions: contents: read`：只读取仓库代码，不授予写权限。
 - `concurrency`：同一时间只保留一个 `lynkco-daily` 任务，避免重复执行。
-- `timeout-minutes: 90`：覆盖随机等待（最长约 59 分钟）+ 分享随机等待（最长约 3 分钟）+ 接口耗时。
+- `timeout-minutes: 240`：可覆盖较大的随机等待上限 + 分享随机等待 + 接口耗时。
 - 步骤：
   1. `Checkout`：拉取仓库代码
   2. `Set up Python`：安装 Python 3.11
@@ -58,9 +58,9 @@ python lynkco_auto.py --scheduled
 
 | 变量 | 值 | 作用 |
 | --- | --- | --- |
-| `LYNKCO_RANDOM_DELAY_MINUTES` | `60` | 启动后在 0~59 分 59 秒内随机等待（含秒级随机）再执行 |
-| `LYNKCO_SHARE_DELAY_SECONDS` | `60` | 签到后分享前的基准等待秒数 |
-| `LYNKCO_SHARE_DELAY_RANDOM_SECONDS` | `60` | 额外随机等待 0~60 秒（合计 60~120 秒） |
+| `LYNKCO_RANDOM_DELAY_MINUTES` | `60`（可由仓库 Variable 覆盖） | 启动后在 0~N 分钟内随机等待（含秒级随机，最大 N×60-1 秒）再执行 |
+| `LYNKCO_SHARE_DELAY_SECONDS` | `60`（可由仓库 Variable 覆盖） | 签到后分享前的基准等待秒数 |
+| `LYNKCO_SHARE_DELAY_RANDOM_SECONDS` | `60`（可由仓库 Variable 覆盖） | 额外随机等待 0~60 秒（合计 60~120 秒） |
 | `LYNKCO_AUTO_TIMEOUT` | `360` | 单次任务超时秒数 |
 | `LYNKCO_LATEST_ARTICLE` | `1` | 自动选择社区最新文章分享 |
 | `LYNKCO_LATEST_ARTICLE_LIMIT` | `0` | 直接使用信息流第一篇，速度最快 |
@@ -111,6 +111,8 @@ LYNKCO_EMAIL_TO: ${{ secrets.LYNKCO_EMAIL_TO }}
 ```
 
 至少配置一个渠道，否则日志会提示通知发送失败，但签到流程本身不受影响。
+
+> 延迟上限也可以在 `Settings → Secrets and variables → Actions → Variables` 中新建 Repository variable 覆盖：`LYNKCO_RANDOM_DELAY_MINUTES`、`LYNKCO_SHARE_DELAY_SECONDS`、`LYNKCO_SHARE_DELAY_RANDOM_SECONDS`；不设置时默认分别为 `60`、`60`、`60`。
 
 ## 查看运行结果与排查
 
