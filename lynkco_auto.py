@@ -206,8 +206,11 @@ def build_user_summary(
         headline or f"今天的领克任务{'已完成' if ok else '执行失败'}。",
     ]
     task_lines = []
+    share_delay = sections.get("share_delay")
     if sign_in is not None:
         task_lines.append(f"签到：{result_text(sign_in)}")
+    if isinstance(share_delay, dict) and share_delay.get("seconds") not in (None, ""):
+        task_lines.append(f"分享延迟：{share_delay.get('seconds')} 秒")
     if share_report is not None:
         task_lines.append(f"分享：{share_result_text(share_report, share_code_report)}")
     if share_code_report is not None:

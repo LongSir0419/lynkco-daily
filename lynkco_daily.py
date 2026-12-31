@@ -1163,7 +1163,7 @@ def main() -> int:
         else:
             delay_seconds = compute_share_delay(int(args.share_delay or 0), int(args.share_delay_random or 0))
             if delay_seconds:
-                print_json("share_delay", {"seconds": delay_seconds, "message": "签到完成，等待后执行分享"})
+                print_json("share_delay", {"seconds": delay_seconds, "message": f"签到完成，等待 {delay_seconds} 秒后执行分享"})
                 time.sleep(delay_seconds)
             if not share_code and share_url and not args.no_get_share_code:
                 try:
