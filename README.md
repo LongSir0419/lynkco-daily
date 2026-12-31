@@ -248,7 +248,7 @@ python lynkco_auto.py -- --latest-article --skip-share
 | `LYNKCO_SHARE_DELAY_SECONDS` | 否 | 签到完成后等待再分享的基准秒数，默认 `60` |
 | `LYNKCO_SHARE_DELAY_RANDOM_SECONDS` | 否 | 分享前额外随机等待秒数；填 `120` 时实际等待 `60~179` 秒，`0` 关闭 |
 | `LYNKCO_SCHEDULE_TIME` | 否 | 图形界面安装定时任务时使用，默认 `10:00` |
-| `LYNKCO_RANDOM_DELAY_MINUTES` | 否 | 定时任务随机延迟上限（分钟）；`10` 表示触发后在 0~10 分钟内随机执行（含秒级随机），`0` 关闭 |
+| `LYNKCO_RANDOM_DELAY_MINUTES` | 否 | 定时任务随机延迟上限（分钟）；`60` 表示触发后在 0~59 分 59 秒内随机（含秒级随机），`0` 关闭 |
 | `LYNKCO_AUTO_TIMEOUT` | 否 | 单次任务超时秒数，代码默认 `180`；开启随机分享延迟时建议设为 `360`（示例配置为 `360`） |
 | `LYNKCO_HTTP_TIMEOUT` / `LYNKCO_HTTP_RETRIES` | 否 | 接口超时秒数 / 重试次数，默认 `15` / `3` |
 | `PYTHON_EXE` | 否 | 图形界面创建计划任务时使用的 Python 路径，建议填 conda 环境的完整路径 |
@@ -367,7 +367,7 @@ python .\lynkco_gui.py
 在「自动化」页设置：
 
 - 每日定时执行：默认每天 `10:00`
-- 随机分钟执行：整点触发后在 0~10 分钟内随机执行（含秒级随机）
+- 随机分钟执行：整点触发后在 0~59 分钟内随机执行（含秒级随机）
 - 开机登录后执行一次：补偿关机错过的任务
 - Python 路径：填写 conda 环境下 `python.exe` 的完整路径
 
